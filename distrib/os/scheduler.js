@@ -36,6 +36,15 @@ var TSOS;
         // Called by the kernel after every completed CPU instruction cycle.
         afterCycle() {
             const running = _MemoryManager.currentProcess;
+            if (running !== null) {
+                running.turnaround++;
+            }
+            // Every process sitting in the Ready queue spent this cycle waiting.
+            for (let i = 0; i < _ReadyQueue.getSize(); i++) {
+                const waiting = _ReadyQueue.q[i];
+                waiting.turnaround++;
+                waiting.wait++;
+            }
             if (running === null) {
                 return;
             }

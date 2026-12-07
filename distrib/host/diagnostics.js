@@ -4,7 +4,7 @@ var TSOS;
     class Diagnostics {
         static memoryCells = [];
         static cpuCells = [];
-        static pcbCells = [];
+        static schedulerCells = [];
         static hex(value, width = 2) {
             return value.toString(16).toUpperCase().padStart(width, "0");
         }
@@ -22,13 +22,15 @@ var TSOS;
         static init() {
             const memoryBody = document.getElementById("memoryState");
             const cpuBody = document.getElementById("cpuState");
-            const pcbBody = document.getElementById("pcbState");
-            if (!memoryBody || !cpuBody || !pcbBody) {
+            const schedulerBody = document.getElementById("schedulerState");
+            const processBody = document.getElementById("processState");
+            if (!memoryBody || !cpuBody || !schedulerBody || !processBody) {
                 return;
             }
             memoryBody.replaceChildren();
             cpuBody.replaceChildren();
-            pcbBody.replaceChildren();
+            schedulerBody.replaceChildren();
+            processBody.replaceChildren();
             this.memoryCells = [];
             for (let address = 0; address < PARTITION_SIZE * PARTITION_COUNT; address += 16) {
                 const cells = this.row(memoryBody, Array(16).fill("--"));
@@ -42,7 +44,8 @@ var TSOS;
                 this.memoryCells.push(...cells);
             }
             this.cpuCells = this.row(cpuBody, Array(7).fill("--"));
-            this.pcbCells = this.row(pcbBody, ["--", "Not loaded", "--", "--", "--", "--", "--", "--"]);
+            this.schedulerCells = this.row(schedulerBody, ["--", "--", "--", "--"]);
+            this.showNoProcesses(processBody);
         }
         static updateRow(cells, values) {
             cells.forEach((cell, index) => {
@@ -50,6 +53,10 @@ var TSOS;
                     cell.textContent = values[index];
                 }
             });
+        }
+        static showNoProcesses(processBody) {
+            const cells = this.row(processBody, ["No processes loaded"]);
+            cells[0].colSpan = 16;
         }
         static update() {
             TSOS.Control.hostUpdateStepControls();
@@ -75,13 +82,57 @@ var TSOS;
             this.updateRow(this.cpuCells, [this.hex(_CPU.PC), this.hex(_CPU.IR), this.hex(_CPU.Acc),
                 this.hex(_CPU.Xreg), this.hex(_CPU.Yreg), String(_CPU.Zflag),
                 _CPU.isExecuting ? (_Kernel.singleStep ? "Waiting for step" : "Running") : "Idle"]);
-            const process = _MemoryManager.currentProcess;
-            if (process) {
-                this.updateRow(this.pcbCells, [String(process.pid), process.state, this.hex(process.PC),
-                    this.hex(process.IR), this.hex(process.Acc), this.hex(process.Xreg), this.hex(process.Yreg), String(process.Zflag)]);
+            this.updateScheduler(running);
+            this.updateProcesses(running);
+        }
+        // Running process, Ready queue order, processes still resident (loaded but not started), and the quantum.
+        static updateScheduler(running) {
+            let readyText = "";
+            for (let i = 0; i < _ReadyQueue.getSize(); i++) {
+                if (i > 0) {
+                    readyText += ", ";
+                }
+                readyText += "PID " + _ReadyQueue.q[i].pid;
             }
-            else {
-                this.updateRow(this.pcbCells, ["--", "Not loaded", "--", "--", "--", "--", "--", "--"]);
+            let residentText = "";
+            for (let i = 0; i < _MemoryManager.residentList.length; i++) {
+                const process = _MemoryManager.residentList[i];
+                if (process.state === "resident") {
+                    if (residentText !== "") {
+                        residentText += ", ";
+                    }
+                    residentText += "PID " + process.pid;
+                }
+            }
+            this.updateRow(this.schedulerCells, [
+                running !== null ? "PID " + running.pid : "None",
+                readyText !== "" ? readyText : "Empty",
+                residentText !== "" ? residentText : "Empty",
+                String(_Scheduler.quantum)
+            ]);
+        }
+        // Process queue: one row per process, rebuilt every clock tick so it is always current.
+        static updateProcesses(running) {
+            const processBody = document.getElementById("processState");
+            if (!processBody) {
+                return;
+            }
+            processBody.replaceChildren();
+            if (_MemoryManager.residentList.length === 0) {
+                this.showNoProcesses(processBody);
+                return;
+            }
+            for (let i = 0; i < _MemoryManager.residentList.length; i++) {
+                const process = _MemoryManager.residentList[i];
+                let quantumText = "--";
+                if (process === running) {
+                    quantumText = _Scheduler.cyclesUsed + "/" + _Scheduler.quantum;
+                }
+                this.row(processBody, [String(process.pid), process.state, process.location, String(process.segment),
+                    this.hex(process.base, 4), this.hex(process.limit, 4), String(process.priority),
+                    this.hex(process.PC), this.hex(process.IR), this.hex(process.Acc), this.hex(process.Xreg),
+                    this.hex(process.Yreg), String(process.Zflag), quantumText,
+                    String(process.turnaround), String(process.wait)]);
             }
         }
     }

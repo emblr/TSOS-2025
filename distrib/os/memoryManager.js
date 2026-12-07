@@ -6,7 +6,8 @@ var TSOS;
         partitionSize;
         // The process on the CPU right now. Only the dispatcher changes this.
         currentProcess = null;
-        // Resident list: every process ever loaded, in PID order.
+        // Resident list: every process ever loaded, in PID order. Terminated processes stay listed
+        // so their final turnaround and wait times remain visible.
         residentList = [];
         // The process that owns each partition, or null if the partition has never been used.
         partitions = [];

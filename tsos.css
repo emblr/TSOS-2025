@@ -139,7 +139,7 @@ textarea {
 .diagnostic-panel { min-width: 0; padding: 16px; border: 1px solid #a8bac44d; background: #111e2aed; }
 .diagnostic-panel h2 { margin: 0 0 12px; font: normal 21px Georgia, serif; }
 .diagnostic-panel h2 small { margin-left: 10px; color: #bacbd7; font: 12px Helvetica, Arial, sans-serif; }
-.memory-panel { grid-column: 1 / -1; }
+.memory-panel, .process-panel { grid-column: 1 / -1; }
 .memory-key { display: flex; flex-wrap: wrap; gap: 6px 24px; margin: 0 0 16px; color: #bacbd7; font-size: 12px; line-height: 1.6; }
 .table-viewport { overflow-x: auto; }
 .diagnostic-panel table { width: 100%; border-collapse: collapse; font: 14px/1.5 Consolas, monospace; white-space: nowrap; }
@@ -151,7 +151,7 @@ textarea {
 .diagnostic-panel td.memory-changed { color: #17212a; background: #dec891; }
 @media (max-width: 950px) {
   #diagnostics { max-width: 560px; grid-template-columns: minmax(0, 1fr); }
-  .memory-panel { grid-column: 1; }
+  .memory-panel, .process-panel { grid-column: 1; }
   .diagnostic-panel h2 small { display: block; margin: 5px 0 0; }
 }
 

@@ -249,6 +249,7 @@ module TSOS {
                 return;
             }
             const wasRunning = process.state === "running";
+            const wasAdmitted = process.state !== "resident";
             if (wasRunning) {
                 _CPU.isExecuting = false;
                 _CPU.saveState(process);
@@ -264,6 +265,11 @@ module TSOS {
             }
             if (reason !== "") {
                 _StdOut.putText("PID " + pid + ": " + reason);
+                _StdOut.advanceLine();
+            }
+            if (wasAdmitted) {
+                _StdOut.putText("PID " + pid + " finished. Turnaround: " + process.turnaround +
+                    " cycles, wait: " + process.wait + " cycles.");
                 _StdOut.advanceLine();
             }
             this.krnTrace("Terminated PID " + pid + (reason ? ": " + reason : ""));

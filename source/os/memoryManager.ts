@@ -2,7 +2,8 @@ namespace TSOS {
     export class MemoryManager {
         // The process on the CPU right now. Only the dispatcher changes this.
         public currentProcess: ProcessControlBlock | null = null;
-        // Resident list: every process ever loaded, in PID order.
+        // Resident list: every process ever loaded, in PID order. Terminated processes stay listed
+        // so their final turnaround and wait times remain visible.
         public residentList: ProcessControlBlock[] = [];
         // The process that owns each partition, or null if the partition has never been used.
         private partitions: (ProcessControlBlock | null)[] = [];
