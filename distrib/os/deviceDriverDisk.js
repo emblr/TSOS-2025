@@ -381,6 +381,82 @@ var TSOS;
             _Kernel.krnTrace("Disk: chkdsk checked for deleted files.");
             return messages;
         }
+        //
+        // defrag
+        //
+        // Rewrites the data blocks so each file's blocks sit next to each other, starting at 1:0:0.
+        // Every file is read into memory first, then the data tracks are cleared and the files are
+        // written back one after another. Linked names share one copy and all point to its new spot.
+        // Leftover data from deleted files is cleared, so chkdsk can't recover them afterwards.
+        // Returns how many data blocks are in use after defragmenting.
+        defragment() {
+            this.checkFormatted();
+            const firsts = []; // first block of each distinct file, as "t:s:b"
+            const names = []; // directory blocks that point to each file
+            const contents = []; // the 60 data bytes of each block, per file
+            for (let s = 0; s < _Disk.sectors; s++) {
+                for (let b = 0; b < _Disk.blocks; b++) {
+                    if (s === 0 && b === 0) {
+                        continue; // master boot record
+                    }
+                    const bytes = _Disk.readBlock(0, s, b);
+                    if (bytes[0] === 0) {
+                        // A deleted entry would point at blocks that are about to move, so clear it.
+                        _Disk.writeBlock(0, s, b, this.emptyBlock());
+                        continue;
+                    }
+                    const first = [bytes[1], bytes[2], bytes[3]];
+                    const index = firsts.indexOf(this.keyOf(first));
+                    if (index !== -1) {
+                        names[index].push([0, s, b]); // another name linked to a file already read
+                        continue;
+                    }
+                    firsts.push(this.keyOf(first));
+                    names.push([[0, s, b]]);
+                    const chunks = [];
+                    const chain = this.chainOf(first);
+                    for (let i = 0; i < chain.length; i++) {
+                        chunks.push(this.readAt(chain[i]).slice(this.HEADER_SIZE));
+                    }
+                    contents.push(chunks);
+                }
+            }
+            for (let t = 1; t < _Disk.tracks; t++) {
+                for (let s = 0; s < _Disk.sectors; s++) {
+                    for (let b = 0; b < _Disk.blocks; b++) {
+                        _Disk.writeBlock(t, s, b, this.emptyBlock());
+                    }
+                }
+            }
+            let position = 0; // blocks written so far; block number position goes to dataAddress(position)
+            for (let f = 0; f < contents.length; f++) {
+                const start = this.dataAddress(position);
+                for (let i = 0; i < contents[f].length; i++) {
+                    let next = [0, 0, 0];
+                    if (i < contents[f].length - 1) {
+                        next = this.dataAddress(position + 1);
+                    }
+                    this.writeHeader(this.dataAddress(position), 1, next, contents[f][i]);
+                    position++;
+                }
+                // Point every name for this file at its new first block.
+                for (let n = 0; n < names[f].length; n++) {
+                    const entry = this.readAt(names[f][n]);
+                    entry[1] = start[0];
+                    entry[2] = start[1];
+                    entry[3] = start[2];
+                    _Disk.writeBlock(names[f][n][0], names[f][n][1], names[f][n][2], entry);
+                }
+            }
+            _Kernel.krnTrace("Disk: defragmented " + contents.length + " file(s) into " + position + " block(s).");
+            return position;
+        }
+        // The data block at a position counted from 1:0:0 (0 = 1:0:0, 1 = 1:0:1, 8 = 1:1:0, ...).
+        dataAddress(position) {
+            const perTrack = _Disk.sectors * _Disk.blocks;
+            return [1 + Math.floor(position / perTrack), Math.floor(position / _Disk.blocks) % _Disk.sectors,
+                position % _Disk.blocks];
+        }
         // One line per file for ls -a, hidden files included: name, size, and create date.
         listDetails() {
             this.checkFormatted();

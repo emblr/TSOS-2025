@@ -74,6 +74,7 @@ var TSOS;
             this.commandList.push(new TSOS.ShellCommand(this.shellLink, "link", "<existing> <new> - Gives a file a second name that shares its data."));
             this.commandList.push(new TSOS.ShellCommand(this.shellLs, "ls", "[-a] - Lists the files on the disk. -a adds hidden files, sizes, and dates."));
             this.commandList.push(new TSOS.ShellCommand(this.shellChkdsk, "chkdsk", "- Checks the disk: frees orphaned blocks and recovers deleted files."));
+            this.commandList.push(new TSOS.ShellCommand(this.shellDefrag, "defrag", "- Moves each file's data blocks next to each other."));
             this.commandList.push(new TSOS.ShellCommand(this.shellAlias, "alias", "<command> <new name> - Lets a second name run a command."));
             this.commandList.push(new TSOS.ShellCommand(this.shellBSOD, "bsod", "- Triggers a kernel error to test the blue screen."));
             this.commandList.push(new TSOS.ShellCommand(this.shellDirewolf, "direwolf", "[name] - Calls a direwolf to guard Winterfell."));
@@ -567,6 +568,19 @@ var TSOS;
             }
             catch (error) {
                 _StdOut.putText(error instanceof Error ? error.message : "Unable to check the disk.");
+            }
+        }
+        shellDefrag(args) {
+            if (args.length !== 0) {
+                _StdOut.putText("Usage: defrag");
+                return;
+            }
+            try {
+                const used = _krnDiskDriver.defragment();
+                _StdOut.putText("Disk defragmented. Files now fill " + used + " data block(s) in a row from 1:0:0.");
+            }
+            catch (error) {
+                _StdOut.putText(error instanceof Error ? error.message : "Unable to defragment the disk.");
             }
         }
         // Adds a new entry to the command list that runs the same function as the existing command,
