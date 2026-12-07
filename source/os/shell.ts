@@ -14,6 +14,8 @@ module TSOS {
         // Properties
         public promptStr = ">";
         public commandList: ShellCommand[] = [];
+        // The command line exactly as typed. Splitting on spaces drops repeated spaces, so write uses this.
+        public lastInput: string = "";
         public curses = "[fuvg],[cvff],[shpx],[phag],[pbpxfhpxre],[zbgureshpxre],[gvgf]";
         public apologies = "[sorry]";
 
@@ -137,6 +139,7 @@ module TSOS {
                 return;
             }
             _Kernel.krnTrace("Shell Command~" + buffer);
+            this.lastInput = buffer;
             //
             // Parse the input...
             //
@@ -544,14 +547,17 @@ module TSOS {
         }
 
         public shellWrite(args: string[]): void {
-            // The shell splits input on spaces, so put the quoted data back together first.
-            const data = args.slice(1).join(" ");
-            if (args.length < 2 || data.length < 2 || data.charAt(0) !== "\"" || data.charAt(data.length - 1) !== "\"") {
+            // Take the data from the line as typed, from the first quote to the last, so spacing is kept.
+            const line = _OsShell.lastInput.trim();
+            const start = line.indexOf("\"");
+            const end = line.length - 1;
+            if (args.length < 2 || args[0].indexOf("\"") !== -1 || args[1].charAt(0) !== "\"" ||
+                end <= start || line.charAt(end) !== "\"") {
                 _StdOut.putText("Usage: write <filename> \"data\"");
                 return;
             }
             try {
-                _krnDiskDriver.writeFile(args[0], data.substring(1, data.length - 1));
+                _krnDiskDriver.writeFile(args[0], line.substring(start + 1, end));
                 _StdOut.putText("Wrote to " + args[0] + ".");
             } catch (error) {
                 _StdOut.putText(error instanceof Error ? error.message : "Unable to write file.");
