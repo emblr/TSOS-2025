@@ -100,6 +100,7 @@ module TSOS {
             this.commandList.push(new ShellCommand(this.shellCreate, "create", "<filename> - Creates a file."));
             this.commandList.push(new ShellCommand(this.shellRead, "read", "<filename> - Displays a file's contents."));
             this.commandList.push(new ShellCommand(this.shellWrite, "write", "<filename> \"data\" - Writes the data to a file."));
+            this.commandList.push(new ShellCommand(this.shellDelete, "delete", "<filename> - Removes a file."));
             this.commandList.push(new ShellCommand(this.shellBSOD, "bsod", "- Triggers a kernel error to test the blue screen."));
             this.commandList.push(new ShellCommand(this.shellDirewolf, "direwolf", "[name] - Calls a direwolf to guard Winterfell."));
             // Display the initial prompt.
@@ -510,6 +511,19 @@ module TSOS {
                 _StdOut.putText("Wrote to " + args[0] + ".");
             } catch (error) {
                 _StdOut.putText(error instanceof Error ? error.message : "Unable to write file.");
+            }
+        }
+
+        public shellDelete(args: string[]): void {
+            if (args.length !== 1) {
+                _StdOut.putText("Usage: delete <filename>");
+                return;
+            }
+            try {
+                _krnDiskDriver.deleteFile(args[0]);
+                _StdOut.putText("Deleted " + args[0] + ".");
+            } catch (error) {
+                _StdOut.putText(error instanceof Error ? error.message : "Unable to delete file.");
             }
         }
 
