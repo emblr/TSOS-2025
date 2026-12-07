@@ -68,6 +68,7 @@ var TSOS;
             this.commandList.push(new TSOS.ShellCommand(this.shellWrite, "write", "<filename> \"data\" - Writes the data to a file."));
             this.commandList.push(new TSOS.ShellCommand(this.shellDelete, "delete", "<filename> - Removes a file."));
             this.commandList.push(new TSOS.ShellCommand(this.shellCopy, "copy", "<existing> <new> - Copies a file."));
+            this.commandList.push(new TSOS.ShellCommand(this.shellRename, "rename", "<current> <new> - Renames a file."));
             this.commandList.push(new TSOS.ShellCommand(this.shellBSOD, "bsod", "- Triggers a kernel error to test the blue screen."));
             this.commandList.push(new TSOS.ShellCommand(this.shellDirewolf, "direwolf", "[name] - Calls a direwolf to guard Winterfell."));
             // Display the initial prompt.
@@ -489,6 +490,19 @@ var TSOS;
             }
             catch (error) {
                 _StdOut.putText(error instanceof Error ? error.message : "Unable to copy file.");
+            }
+        }
+        shellRename(args) {
+            if (args.length !== 2) {
+                _StdOut.putText("Usage: rename <current filename> <new filename>");
+                return;
+            }
+            try {
+                _krnDiskDriver.renameFile(args[0], args[1]);
+                _StdOut.putText("Renamed " + args[0] + " to " + args[1] + ".");
+            }
+            catch (error) {
+                _StdOut.putText(error instanceof Error ? error.message : "Unable to rename file.");
             }
         }
         shellBSOD(args) {
