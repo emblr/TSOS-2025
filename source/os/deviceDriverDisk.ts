@@ -299,6 +299,71 @@ namespace TSOS {
             return names;
         }
 
+        //
+        // chkdsk
+        //
+        // Brings back deleted files. Deleting only clears in-use flags, so a deleted directory entry still
+        // has its name and its pointer to the first data block. It can come back if no current file has
+        // its name and none of its blocks were reused by another file. Returns one message per entry.
+        public recoverFiles(): string[] {
+            this.checkFormatted();
+            const messages: string[] = [];
+            for (let s = 0; s < _Disk.sectors; s++) {
+                for (let b = 0; b < _Disk.blocks; b++) {
+                    if (s === 0 && b === 0) {
+                        continue;   // master boot record
+                    }
+                    const directory = [0, s, b];
+                    const bytes = this.readAt(directory);
+                    const name = this.dataToName(bytes);
+                    const first = [bytes[1], bytes[2], bytes[3]];
+                    // Skip files in use, blocks never used, and entries whose pointer a quick format cleared.
+                    if (bytes[0] === 1 || name === "" || (first[0] === 0 && first[1] === 0 && first[2] === 0)) {
+                        continue;
+                    }
+                    // Swap files belong to processes that have already ended, so they are not brought back.
+                    if (name.indexOf(".swap") === 0) {
+                        continue;
+                    }
+                    if (this.findFile(name) !== null) {
+                        messages.push("Could not recover " + name + ": a file with that name exists.");
+                        continue;
+                    }
+                    // A deleted link whose data still belongs to another name comes back as a link again.
+                    const others = this.namesUsing(first);
+                    if (others.length > 0) {
+                        const size = this.readAt(others[0]);
+                        bytes[0] = 1;
+                        bytes[this.SIZE_INDEX] = size[this.SIZE_INDEX];
+                        bytes[this.SIZE_INDEX + 1] = size[this.SIZE_INDEX + 1];
+                        _Disk.writeBlock(0, s, b, bytes);
+                        messages.push("Recovered " + name + " (linked to " + this.dataToName(size) + ").");
+                        continue;
+                    }
+                    const chain = this.chainOf(first);
+                    let reused = false;
+                    for (let i = 0; i < chain.length; i++) {
+                        if (chain[i][0] === 0 || this.readAt(chain[i])[0] === 1) {
+                            reused = true;
+                        }
+                    }
+                    if (reused) {
+                        // It can never come back, so clear the entry instead of reporting it every time.
+                        _Disk.writeBlock(0, s, b, this.emptyBlock());
+                        messages.push("Could not recover " + name + ": its data blocks were reused.");
+                        continue;
+                    }
+                    for (let i = 0; i < chain.length; i++) {
+                        this.setInUse(chain[i], 1);
+                    }
+                    this.setInUse(directory, 1);
+                    messages.push("Recovered " + name + ".");
+                }
+            }
+            _Kernel.krnTrace("Disk: chkdsk checked for deleted files.");
+            return messages;
+        }
+
         // One line per file for ls -a, hidden files included: name, size, and create date.
         public listDetails(): string[] {
             this.checkFormatted();

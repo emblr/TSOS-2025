@@ -73,6 +73,7 @@ var TSOS;
             this.commandList.push(new TSOS.ShellCommand(this.shellRename, "rename", "<current> <new> - Renames a file."));
             this.commandList.push(new TSOS.ShellCommand(this.shellLink, "link", "<existing> <new> - Gives a file a second name that shares its data."));
             this.commandList.push(new TSOS.ShellCommand(this.shellLs, "ls", "[-a] - Lists the files on the disk. -a adds hidden files, sizes, and dates."));
+            this.commandList.push(new TSOS.ShellCommand(this.shellChkdsk, "chkdsk", "- Checks the disk and recovers deleted files."));
             this.commandList.push(new TSOS.ShellCommand(this.shellAlias, "alias", "<command> <new name> - Lets a second name run a command."));
             this.commandList.push(new TSOS.ShellCommand(this.shellBSOD, "bsod", "- Triggers a kernel error to test the blue screen."));
             this.commandList.push(new TSOS.ShellCommand(this.shellDirewolf, "direwolf", "[name] - Calls a direwolf to guard Winterfell."));
@@ -541,6 +542,27 @@ var TSOS;
             }
             catch (error) {
                 _StdOut.putText(error instanceof Error ? error.message : "Unable to rename file.");
+            }
+        }
+        shellChkdsk(args) {
+            if (args.length !== 0) {
+                _StdOut.putText("Usage: chkdsk");
+                return;
+            }
+            try {
+                const messages = _krnDiskDriver.recoverFiles();
+                for (let i = 0; i < messages.length; i++) {
+                    _StdOut.putText(messages[i]);
+                    _StdOut.advanceLine();
+                }
+                if (messages.length === 0) {
+                    _StdOut.putText("No deleted files to recover.");
+                    _StdOut.advanceLine();
+                }
+                _StdOut.putText("chkdsk complete.");
+            }
+            catch (error) {
+                _StdOut.putText(error instanceof Error ? error.message : "Unable to check the disk.");
             }
         }
         // Adds a new entry to the command list that runs the same function as the existing command,
