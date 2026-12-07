@@ -286,6 +286,40 @@ var TSOS;
         //
         // chkdsk
         //
+        // Frees data blocks that are marked in use but that no file's chain reaches (for example, blocks
+        // left behind if a write stopped partway). Returns how many blocks were freed.
+        reclaimOrphans() {
+            this.checkFormatted();
+            // Mark every block reachable from an in-use directory entry.
+            const reachable = [];
+            for (let s = 0; s < _Disk.sectors; s++) {
+                for (let b = 0; b < _Disk.blocks; b++) {
+                    if (s === 0 && b === 0) {
+                        continue;
+                    }
+                    const bytes = _Disk.readBlock(0, s, b);
+                    if (bytes[0] === 1) {
+                        const chain = this.chainOf([bytes[1], bytes[2], bytes[3]]);
+                        for (let i = 0; i < chain.length; i++) {
+                            reachable.push(this.keyOf(chain[i]));
+                        }
+                    }
+                }
+            }
+            let freed = 0;
+            for (let t = 1; t < _Disk.tracks; t++) {
+                for (let s = 0; s < _Disk.sectors; s++) {
+                    for (let b = 0; b < _Disk.blocks; b++) {
+                        if (_Disk.readBlock(t, s, b)[0] === 1 && reachable.indexOf(TSOS.Disk.key(t, s, b)) === -1) {
+                            this.setInUse([t, s, b], 0);
+                            _Kernel.krnTrace("Disk: chkdsk reclaimed orphaned block " + TSOS.Disk.key(t, s, b) + ".");
+                            freed++;
+                        }
+                    }
+                }
+            }
+            return freed;
+        }
         // Brings back deleted files. Deleting only clears in-use flags, so a deleted directory entry still
         // has its name and its pointer to the first data block. It can come back if no current file has
         // its name and none of its blocks were reused by another file. Returns one message per entry.
