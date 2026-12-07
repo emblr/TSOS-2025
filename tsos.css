@@ -10,7 +10,7 @@ body {
   font-size: 16px;
 }
 h1 {
-  max-width: 1040px;
+  max-width: 1440px;
   margin: 0 auto 24px;
   color: #f2f5f7;
   font: normal 36px Georgia, "Times New Roman", serif;
@@ -18,9 +18,9 @@ h1 {
 }
 #divMain {
   display: grid;
-  grid-template-columns: 504px minmax(0, 1fr);
+  grid-template-columns: 504px minmax(0, 1fr) minmax(0, 1fr);
   gap: 16px;
-  max-width: 1040px;
+  max-width: 1440px;
   margin: auto;
   padding: 18px;
   border: 1px solid #a8bac44d;
@@ -28,6 +28,10 @@ h1 {
 }
 #divButtonBar { grid-column: 1 / -1; display: flex; gap: 8px; }
 #divConsole { grid-row: 2 / 4; overflow-x: auto; }
+#divLog, #divUserProgramInput { grid-column: 2; }
+/* CPU and Scheduler sit beside the console so they can be watched while a program runs. */
+#divStatus { grid-column: 3; grid-row: 2 / 4; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+#divStatus .diagnostic-panel { padding: 12px 14px; }
 #display {
   display: block;
   width: 500px;
@@ -57,7 +61,7 @@ textarea {
 .normal_button:disabled { cursor: default; }
 :focus-visible { outline: 2px solid #d6eaff; outline-offset: 3px; }
 .footerText {
-  max-width: 1040px;
+  max-width: 1440px;
   margin: 16px auto 0;
   color: #eef3f7;
   font: 11px/1.6 Arial, sans-serif;
@@ -82,12 +86,19 @@ textarea {
   to { transform: translate3d(var(--drift), 115vh, 0); }
 }
 @media (prefers-reduced-motion: reduce) { .snowfall { display: none; } }
+@media (max-width: 1360px) {
+  #divMain { grid-template-columns: 504px minmax(0, 1fr); }
+  #divStatus { grid-column: 1 / -1; grid-row: auto; flex-direction: row; }
+  #divStatus .diagnostic-panel { flex: 1; }
+}
 @media (max-width: 950px) {
   body { padding: 24px 12px; }
   #divMain { grid-template-columns: minmax(0, 1fr); max-width: 560px; padding: 14px; }
   h1 { max-width: 560px; }
   #divButtonBar { grid-column: 1; }
   #divConsole { grid-row: auto; }
+  #divLog, #divUserProgramInput, #divStatus { grid-column: 1; }
+  #divStatus { flex-direction: column; }
 }
 
 /* Readouts are part of the page and scroll naturally with the other panels. */
@@ -131,26 +142,31 @@ textarea {
 
 #diagnostics {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 16px;
-  max-width: 1040px;
+  max-width: 1440px;
   margin: 20px auto 0;
 }
 .diagnostic-panel { min-width: 0; padding: 16px; border: 1px solid #a8bac44d; background: #111e2aed; }
 .diagnostic-panel h2 { margin: 0 0 12px; font: normal 21px Georgia, serif; }
 .diagnostic-panel h2 small { margin-left: 10px; color: #bacbd7; font: 12px Helvetica, Arial, sans-serif; }
-.memory-panel, .process-panel, .disk-panel { grid-column: 1 / -1; }
+.process-panel { grid-column: 1 / -1; }
 .memory-key { display: flex; flex-wrap: wrap; gap: 6px 24px; margin: 0 0 16px; color: #bacbd7; font-size: 12px; line-height: 1.6; }
 .table-viewport { overflow-x: auto; }
 .diagnostic-panel table { width: 100%; border-collapse: collapse; font: 14px/1.5 Consolas, monospace; white-space: nowrap; }
 .diagnostic-panel th, .diagnostic-panel td { padding: 7px 9px; border: 1px solid #82929e55; text-align: center; }
 .diagnostic-panel th { color: #c3d5e3; font-weight: normal; background: #243746; }
 .diagnostic-panel td { color: #edf2f6; }
-.memory-table { min-width: 680px; }
+.memory-table { min-width: 320px; }
 .memory-pc { outline: 2px solid #cce8ff; outline-offset: -2px; }
 .diagnostic-panel td.memory-changed { color: #17212a; background: #dec891; }
-.disk-viewport { max-height: 420px; overflow-y: auto; }
-.disk-table td:last-child { text-align: left; }
+/* Memory and disk scroll inside their own boxes, side by side, with headers that stay visible. */
+.scroll-viewport { max-height: 480px; overflow-y: auto; }
+.scroll-viewport thead th { position: sticky; top: 0; z-index: 1; }
+.memory-table th, .memory-table td, .disk-table th, .disk-table td { padding: 4px 6px; font-size: 13px; }
+.disk-table td:last-child { min-width: 260px; text-align: left; white-space: normal; }
+.stacked-table th { width: 40%; text-align: left; }
+.stacked-table td { text-align: left; white-space: normal; }
 .diagnostic-panel tr.disk-free td { color: #7f909c; }
 @media (max-width: 950px) {
   #diagnostics { max-width: 560px; grid-template-columns: minmax(0, 1fr); }

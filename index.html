@@ -39,8 +39,8 @@
 
    <!-- Other Routines -->
    <script type="text/javascript" src="distrib/utils.js"></script>
-   <!-- Uncomment the line below to enable GLaDOS testing. -->
-   <script type="text/javascript" src="http://alanclasses.github.io/TSOS/test/glados-ip0.js"></script>
+   <!-- Uncomment the line below to enable GLaDOS testing. It shows an alert popup on every page load. -->
+   <!-- <script type="text/javascript" src="http://alanclasses.github.io/TSOS/test/glados-ip0.js"></script> -->
 </head>
 
 <body onload="onDocumentLoad()">
@@ -157,21 +157,34 @@
          </label>
       </div>
 
+      <div id="divStatus">
+         <section class="diagnostic-panel" aria-labelledby="cpu-title">
+            <div class="memory-heading">
+               <h2 id="cpu-title">CPU</h2>
+               <div class="memory-controls" role="group" aria-label="Execution controls">
+                  <label class="step-toggle">
+                     <input type="checkbox" id="singleStep" disabled onchange="TSOS.Control.hostToggleSingleStep(this)" />
+                     Single Step
+                  </label>
+                  <button type="button" id="btnStep" class="normal_button" disabled
+                     onclick="TSOS.Control.hostStep_click()">Step</button>
+               </div>
+            </div>
+            <div class="table-viewport" tabindex="0" role="region" aria-label="CPU registers">
+               <table><thead><tr><th scope="col">PC</th><th scope="col">IR</th><th scope="col">Acc</th><th scope="col">X</th><th scope="col">Y</th><th scope="col">Z</th><th scope="col">State</th></tr></thead><tbody id="cpuState"></tbody></table>
+            </div>
+         </section>
+         <section class="diagnostic-panel" aria-labelledby="scheduler-title">
+            <h2 id="scheduler-title">Scheduler <small>Round Robin</small></h2>
+            <div class="table-viewport" tabindex="0" role="region" aria-label="Running process, Ready queue, and Resident list">
+               <table class="stacked-table"><tbody id="schedulerState"></tbody></table>
+            </div>
+         </section>
+      </div>
+
    </div>
 
    <section id="diagnostics" aria-label="Live hardware and process state">
-      <section class="diagnostic-panel" aria-labelledby="cpu-title">
-         <h2 id="cpu-title">CPU</h2>
-         <div class="table-viewport" tabindex="0" role="region" aria-label="CPU registers">
-            <table><thead><tr><th scope="col">PC</th><th scope="col">IR</th><th scope="col">Acc</th><th scope="col">X</th><th scope="col">Y</th><th scope="col">Z</th><th scope="col">State</th></tr></thead><tbody id="cpuState"></tbody></table>
-         </div>
-      </section>
-      <section class="diagnostic-panel" aria-labelledby="scheduler-title">
-         <h2 id="scheduler-title">Scheduler <small>Round Robin</small></h2>
-         <div class="table-viewport" tabindex="0" role="region" aria-label="Running process, Ready queue, and Resident list">
-            <table><thead><tr><th scope="col">Running</th><th scope="col">Ready queue</th><th scope="col">Resident list</th><th scope="col">Quantum</th></tr></thead><tbody id="schedulerState"></tbody></table>
-         </div>
-      </section>
       <section class="diagnostic-panel process-panel" aria-labelledby="process-title">
          <h2 id="process-title">Process queue</h2>
          <div class="table-viewport" tabindex="0" role="region" aria-label="All processes and their PCBs">
@@ -184,23 +197,18 @@
                <h2 id="memory-title">Memory</h2>
                <p class="memory-subtitle">768 bytes · 3 partitions of 256 · values and addresses in hex</p>
             </div>
-            <div class="memory-controls" role="group" aria-label="Execution controls">
-               <label class="step-toggle">
-                  <input type="checkbox" id="singleStep" disabled onchange="TSOS.Control.hostToggleSingleStep(this)" />
-                  Single Step
-               </label>
-               <button type="button" id="btnStep" class="normal_button" disabled
-                  onclick="TSOS.Control.hostStep_click()">Step</button>
-            </div>
          </div>
          <p class="memory-key"><span>Outlined: next instruction</span><span>Shaded: byte changed this tick</span></p>
-         <div class="table-viewport" tabindex="0" role="region" aria-label="Memory addresses 0000 through 02FF">
-            <table class="memory-table"><thead><tr><th scope="col">Address</th><th scope="col">0</th><th scope="col">1</th><th scope="col">2</th><th scope="col">3</th><th scope="col">4</th><th scope="col">5</th><th scope="col">6</th><th scope="col">7</th><th scope="col">8</th><th scope="col">9</th><th scope="col">A</th><th scope="col">B</th><th scope="col">C</th><th scope="col">D</th><th scope="col">E</th><th scope="col">F</th></tr></thead><tbody id="memoryState"></tbody></table>
+         <div class="table-viewport scroll-viewport" tabindex="0" role="region" aria-label="Memory addresses 000 through 2FF">
+            <table class="memory-table"><thead><tr><th scope="col">Address</th><th scope="col">0</th><th scope="col">1</th><th scope="col">2</th><th scope="col">3</th><th scope="col">4</th><th scope="col">5</th><th scope="col">6</th><th scope="col">7</th></tr></thead><tbody id="memoryState"></tbody></table>
          </div>
       </section>
       <section class="diagnostic-panel disk-panel" aria-labelledby="disk-title">
-         <h2 id="disk-title">Disk <small>4 tracks · 8 sectors · 8 blocks of 64 bytes · track 0 is the directory</small></h2>
-         <div class="table-viewport disk-viewport" tabindex="0" role="region" aria-label="Every disk block">
+         <div class="memory-description">
+            <h2 id="disk-title">Disk</h2>
+            <p class="memory-subtitle">4 tracks · 8 sectors · 8 blocks of 64 bytes · track 0 is the directory</p>
+         </div>
+         <div class="table-viewport scroll-viewport" tabindex="0" role="region" aria-label="Every disk block">
             <table class="disk-table"><thead><tr><th scope="col">T:S:B</th><th scope="col">In use</th><th scope="col">Next</th><th scope="col">Data</th></tr></thead><tbody id="diskState"></tbody></table>
          </div>
       </section>

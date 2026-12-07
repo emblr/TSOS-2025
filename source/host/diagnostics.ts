@@ -35,19 +35,30 @@ namespace TSOS {
             schedulerBody.replaceChildren();
             processBody.replaceChildren();
             this.memoryCells = [];
-            for (let address = 0; address < PARTITION_SIZE * PARTITION_COUNT; address += 16) {
-                const cells = this.row(memoryBody, Array(16).fill("--"));
+            // 8 bytes per row, so rows are labeled 0x000, 0x008, 0x010, ...
+            for (let address = 0; address < PARTITION_SIZE * PARTITION_COUNT; address += 8) {
+                const cells = this.row(memoryBody, Array(8).fill("--"));
                 const label = document.createElement("th");
                 label.scope = "row";
-                label.textContent = "0x" + this.hex(address, 4);
+                label.textContent = "0x" + this.hex(address, 3);
                 cells[0].parentElement!.prepend(label);
                 cells.forEach((cell, column) => {
-                    cell.title = "Address 0x" + this.hex(address + column, 4);
+                    cell.title = "Address 0x" + this.hex(address + column, 3);
                 });
                 this.memoryCells.push(...cells);
             }
             this.cpuCells = this.row(cpuBody, Array(7).fill("--"));
-            this.schedulerCells = this.row(schedulerBody, ["--", "--", "--", "--"]);
+            // The scheduler panel is narrow, so each value gets its own labeled row.
+            this.schedulerCells = [];
+            const labels = ["Running", "Ready queue", "Resident list", "Quantum"];
+            for (let i = 0; i < labels.length; i++) {
+                const cells = this.row(schedulerBody, ["--"]);
+                const label = document.createElement("th");
+                label.scope = "row";
+                label.textContent = labels[i];
+                cells[0].parentElement!.prepend(label);
+                this.schedulerCells.push(cells[0]);
+            }
             this.showNoProcesses(processBody);
             this.initDisk();
         }
@@ -75,8 +86,12 @@ namespace TSOS {
                 for (let s = 0; s < DISK_SECTORS; s++) {
                     for (let b = 0; b < DISK_BLOCKS; b++) {
                         const bytes = _Disk.readBlock(t, s, b);
+                        // Bytes are space-separated so the data can wrap inside the narrower panel.
                         let data = "";
                         for (let i = 4; i < bytes.length; i++) {
+                            if (i > 4) {
+                                data += " ";
+                            }
                             data += this.hex(bytes[i]);
                         }
                         const cells = this.diskRows[index];

@@ -21,6 +21,7 @@
 var TSOS;
 (function (TSOS) {
     class Control {
+        static MAX_LOG_LINES = 500;
         static hostInit() {
             // This is called from index.html's onLoad event via the onDocumentLoad function pointer.
             // Get a global reference to the canvas.  TODO: Should we move this stuff into a Display Device Driver?
@@ -55,7 +56,12 @@ var TSOS;
             var str = "({ clock:" + clock + ", source:" + source + ", msg:" + msg + ", now:" + now + " })" + "\n";
             // Update the log console.
             var taLog = document.getElementById("taHostLog");
-            taLog.value = str + taLog.value;
+            // Keep only the newest lines. Rebuilding an ever-growing log every tick slows the whole page down.
+            var lines = (str + taLog.value).split("\n");
+            if (lines.length > Control.MAX_LOG_LINES) {
+                lines = lines.slice(0, Control.MAX_LOG_LINES);
+            }
+            taLog.value = lines.join("\n");
             // TODO in the future: Optionally update a log database or some streaming service.
         }
         //
@@ -103,13 +109,14 @@ var TSOS;
             if (_Kernel) {
                 _Kernel.krnSetSingleStep(input.checked);
                 TSOS.Diagnostics.update();
-                _Canvas.focus();
+                // preventScroll keeps the page where it is instead of jumping up to the console.
+                _Canvas.focus({ preventScroll: true });
             }
         }
         static hostStep_click() {
             if (_Kernel) {
                 _Kernel.krnRequestStep();
-                _Canvas.focus();
+                _Canvas.focus({ preventScroll: true });
             }
         }
         static hostUpdateStepControls() {

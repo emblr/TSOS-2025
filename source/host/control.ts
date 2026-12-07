@@ -21,6 +21,7 @@
 module TSOS {
 
     export class Control {
+        private static readonly MAX_LOG_LINES: number = 500;
 
         public static hostInit(): void {
             // This is called from index.html's onLoad event via the onDocumentLoad function pointer.
@@ -67,7 +68,12 @@ module TSOS {
 
             // Update the log console.
             var taLog = <HTMLInputElement> document.getElementById("taHostLog");
-            taLog.value = str + taLog.value;
+            // Keep only the newest lines. Rebuilding an ever-growing log every tick slows the whole page down.
+            var lines = (str + taLog.value).split("\n");
+            if (lines.length > Control.MAX_LOG_LINES) {
+                lines = lines.slice(0, Control.MAX_LOG_LINES);
+            }
+            taLog.value = lines.join("\n");
 
             // TODO in the future: Optionally update a log database or some streaming service.
         }
@@ -126,14 +132,15 @@ module TSOS {
             if (_Kernel) {
                 _Kernel.krnSetSingleStep(input.checked);
                 Diagnostics.update();
-                _Canvas.focus();
+                // preventScroll keeps the page where it is instead of jumping up to the console.
+                _Canvas.focus({ preventScroll: true });
             }
         }
 
         public static hostStep_click(): void {
             if (_Kernel) {
                 _Kernel.krnRequestStep();
-                _Canvas.focus();
+                _Canvas.focus({ preventScroll: true });
             }
         }
 

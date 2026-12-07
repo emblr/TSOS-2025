@@ -106,6 +106,11 @@ module TSOS {
             this.commandList.push(new ShellCommand(this.shellLs, "ls", "- Lists the files on the disk."));
             this.commandList.push(new ShellCommand(this.shellBSOD, "bsod", "- Triggers a kernel error to test the blue screen."));
             this.commandList.push(new ShellCommand(this.shellDirewolf, "direwolf", "[name] - Calls a direwolf to guard Winterfell."));
+            // Greet with the version and command list so the console isn't empty after booting.
+            this.shellVer([]);
+            _StdOut.advanceLine();
+            this.shellHelp([]);
+            _StdOut.advanceLine();
             // Display the initial prompt.
             this.putPrompt();
         }
