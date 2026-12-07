@@ -57,7 +57,7 @@ namespace TSOS {
             }
             this.restoreRunningBounds();
 
-            const process = new ProcessControlBlock(this.nextPid, segment, base, this.partitionSize);
+            const process = new ProcessControlBlock(this.nextPid, segment, base, this.partitionSize, program.length);
             this.nextPid++;
             this.partitions[segment] = process;
             this.residentList.push(process);

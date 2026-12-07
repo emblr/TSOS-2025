@@ -54,28 +54,28 @@ var TSOS;
                 this.IR = this.fetchByte();
                 switch (this.IR) {
                     case 0xA9:
-                        this.Acc = this.fetchByte();
+                        this.Acc = this.fetchOperand(process);
                         break;
                     case 0xAD:
-                        this.Acc = _MemoryAccessor.read(this.fetchAddress());
+                        this.Acc = _MemoryAccessor.read(this.fetchAddress(process));
                         break;
                     case 0x8D:
-                        _MemoryAccessor.write(this.fetchAddress(), this.Acc);
+                        _MemoryAccessor.write(this.fetchAddress(process), this.Acc);
                         break;
                     case 0x6D:
-                        this.Acc = (this.Acc + _MemoryAccessor.read(this.fetchAddress())) & 0xFF;
+                        this.Acc = (this.Acc + _MemoryAccessor.read(this.fetchAddress(process))) & 0xFF;
                         break;
                     case 0xA2:
-                        this.Xreg = this.fetchByte();
+                        this.Xreg = this.fetchOperand(process);
                         break;
                     case 0xAE:
-                        this.Xreg = _MemoryAccessor.read(this.fetchAddress());
+                        this.Xreg = _MemoryAccessor.read(this.fetchAddress(process));
                         break;
                     case 0xA0:
-                        this.Yreg = this.fetchByte();
+                        this.Yreg = this.fetchOperand(process);
                         break;
                     case 0xAC:
-                        this.Yreg = _MemoryAccessor.read(this.fetchAddress());
+                        this.Yreg = _MemoryAccessor.read(this.fetchAddress(process));
                         break;
                     case 0xEA: break;
                     case 0x00:
@@ -83,10 +83,10 @@ var TSOS;
                         _KernelInterruptQueue.enqueue(new TSOS.Interrupt(PROCESS_EXIT_IRQ, [process.pid, ""]));
                         break;
                     case 0xEC:
-                        this.Zflag = this.Xreg === _MemoryAccessor.read(this.fetchAddress()) ? 1 : 0;
+                        this.Zflag = this.Xreg === _MemoryAccessor.read(this.fetchAddress(process)) ? 1 : 0;
                         break;
                     case 0xD0: {
-                        const offset = this.fetchByte();
+                        const offset = this.fetchOperand(process);
                         if (this.Zflag === 0) {
                             // The logical address space wraps within the 256-byte bank.
                             this.PC = (this.PC + offset) & 0xFF;
@@ -94,7 +94,7 @@ var TSOS;
                         break;
                     }
                     case 0xEE: {
-                        const address = this.fetchAddress();
+                        const address = this.fetchAddress(process);
                         _MemoryAccessor.write(address, (_MemoryAccessor.read(address) + 1) & 0xFF);
                         break;
                     }
@@ -117,9 +117,17 @@ var TSOS;
             this.PC = (this.PC + 1) & 0xFF;
             return value;
         }
-        fetchAddress() {
-            const low = this.fetchByte();
-            const high = this.fetchByte();
+        // Operands must come from the bytes that were actually loaded. Reading past the end of the
+        // program means the last instruction was cut off, so it is reported as a missing operand.
+        fetchOperand(process) {
+            if (this.PC >= process.programLength) {
+                throw new Error("Missing operand for opcode " + this.IR.toString(16).toUpperCase().padStart(2, "0") + ".");
+            }
+            return this.fetchByte();
+        }
+        fetchAddress(process) {
+            const low = this.fetchOperand(process);
+            const high = this.fetchOperand(process);
             return low | (high << 8);
         }
         // Used by the dispatcher to put a process's saved registers back on the CPU.

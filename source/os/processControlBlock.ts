@@ -20,7 +20,8 @@ namespace TSOS {
         constructor(public readonly pid: number,
                     public segment: number,
                     public base: number,
-                    public limit: number) {
+                    public limit: number,
+                    public programLength: number) {
         }
     }
 }
