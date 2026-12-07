@@ -1,13 +1,16 @@
 /* ------------
    Scheduler.ts
 
-   Round Robin CPU scheduler. It decides WHEN the running process should give up the CPU,
+   CPU scheduler: Round Robin (the default), First Come First Served, or non-preemptive priority.
+   It decides WHEN the running process should give up the CPU and WHICH ready process goes next,
    but never switches processes itself: it raises a CONTEXT_SWITCH_IRQ software interrupt,
    and the dispatcher performs the switch when the kernel handles that interrupt.
    ------------ */
 
 namespace TSOS {
     export class Scheduler {
+        // "rr" = Round Robin, "fcfs" = First Come First Served, "priority" = non-preemptive priority.
+        public algorithm: string = "rr";
         public quantum: number = DEFAULT_QUANTUM;
         // CPU cycles the running process has used in its current turn.
         public cyclesUsed: number = 0;
@@ -24,6 +27,36 @@ namespace TSOS {
             if (_MemoryManager.currentProcess === null) {
                 this.requestContextSwitch("CPU is idle");
             }
+        }
+
+        // Full name of the current algorithm, for getschedule and the Scheduler panel.
+        public algorithmName(): string {
+            if (this.algorithm === "fcfs") {
+                return "First Come First Served";
+            } else if (this.algorithm === "priority") {
+                return "Non-preemptive priority";
+            }
+            return "Round Robin";
+        }
+
+        // Takes the next process to run out of the Ready queue, or returns null if it is empty.
+        // Round Robin and FCFS both take the front of the queue (the process that has waited longest).
+        // Priority takes the lowest priority number; ties go to the one that has waited longest.
+        public nextProcess(): ProcessControlBlock | null {
+            if (this.algorithm !== "priority") {
+                return _ReadyQueue.dequeue();
+            }
+            let best: ProcessControlBlock | null = null;
+            for (let i = 0; i < _ReadyQueue.getSize(); i++) {
+                const waiting: ProcessControlBlock = _ReadyQueue.q[i];
+                if (best === null || waiting.priority < best.priority) {
+                    best = waiting;
+                }
+            }
+            if (best !== null) {
+                _ReadyQueue.remove(best);
+            }
+            return best;
         }
 
         public requestContextSwitch(reason: string): void {
@@ -52,6 +85,10 @@ namespace TSOS {
                 return;
             }
             this.cyclesUsed++;
+            // Only Round Robin preempts. FCFS and priority let the running process finish.
+            if (this.algorithm !== "rr") {
+                return;
+            }
             if (this.cyclesUsed >= this.quantum) {
                 if (_ReadyQueue.isEmpty()) {
                     // Nobody is waiting, so the running process simply starts a new quantum.

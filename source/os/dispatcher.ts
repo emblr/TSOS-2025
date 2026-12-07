@@ -11,7 +11,7 @@ namespace TSOS {
             _Mode = 0;    // Kernel mode while the switch happens.
             _Scheduler.switchPending = false;
 
-            // Save the outgoing process and send it to the back of the Ready queue (Round Robin).
+            // Save the outgoing process and send it to the back of the Ready queue (only Round Robin preempts).
             const previous = _MemoryManager.currentProcess;
             if (previous !== null && previous.state === "running") {
                 _CPU.saveState(previous);
@@ -21,7 +21,7 @@ namespace TSOS {
             _MemoryManager.currentProcess = null;
             _CPU.isExecuting = false;
 
-            const next: ProcessControlBlock = _ReadyQueue.dequeue();
+            const next = _Scheduler.nextProcess();
             if (next === null) {
                 _Kernel.krnTrace("Dispatcher: Ready queue is empty, CPU is idle.");
                 return;
