@@ -563,13 +563,18 @@ module TSOS {
             }
             try {
                 const names = _krnDiskDriver.listFiles();
+                let shown = 0;
                 for (let i = 0; i < names.length; i++) {
-                    if (i > 0) {
-                        _StdOut.advanceLine();
+                    // Files whose names start with a period are hidden.
+                    if (names[i].charAt(0) !== ".") {
+                        if (shown > 0) {
+                            _StdOut.advanceLine();
+                        }
+                        _StdOut.putText(names[i]);
+                        shown++;
                     }
-                    _StdOut.putText(names[i]);
                 }
-                if (names.length === 0) {
+                if (shown === 0) {
                     _StdOut.putText("No files.");
                 }
             } catch (error) {
