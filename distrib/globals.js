@@ -25,6 +25,11 @@ const CONTEXT_SWITCH_IRQ = 5; // Software interrupt raised by the scheduler, han
 const PARTITION_SIZE = 256;
 const PARTITION_COUNT = 3;
 const DEFAULT_QUANTUM = 6; // Round Robin quantum, in CPU cycles.
+// Disk geometry: 4 tracks x 8 sectors x 8 blocks of 64 bytes (4 header bytes + 60 data bytes).
+const DISK_TRACKS = 4;
+const DISK_SECTORS = 8;
+const DISK_BLOCKS = 8;
+const DISK_BLOCK_SIZE = 64;
 const US_FORMAT = new Intl.DateTimeFormat("en-US", {
     year: 'numeric',
     month: 'long',
@@ -46,6 +51,7 @@ var _MemoryManager;
 var _ReadyQueue; // Processes waiting for the CPU, in Round Robin order.
 var _Scheduler;
 var _Dispatcher;
+var _Disk;
 var _OSclock = 0; // Page 23.
 var _Mode = 0; // (currently unused)  0 = Kernel Mode, 1 = User Mode.  See page 21.
 var _Canvas; // Initialized in Control.hostInit().

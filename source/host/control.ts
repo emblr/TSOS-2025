@@ -91,6 +91,8 @@ module TSOS {
             _Memory = new Memory();
             _Memory.init();
             _MemoryAccessor = new MemoryAccessor(_Memory);
+            // The disk keeps its contents in session storage, so files survive a Reset of this tab.
+            _Disk = new Disk();
 
             // ... Create and initialize the CPU (because it's part of the hardware)  ...
             _CPU = new Cpu();  // Note: We could simulate multi-core systems by instantiating more than one instance of the CPU here.

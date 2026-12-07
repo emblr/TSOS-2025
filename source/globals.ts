@@ -30,6 +30,12 @@ const PARTITION_COUNT: number = 3;
 
 const DEFAULT_QUANTUM: number = 6;        // Round Robin quantum, in CPU cycles.
 
+// Disk geometry: 4 tracks x 8 sectors x 8 blocks of 64 bytes (4 header bytes + 60 data bytes).
+const DISK_TRACKS: number = 4;
+const DISK_SECTORS: number = 8;
+const DISK_BLOCKS: number = 8;
+const DISK_BLOCK_SIZE: number = 64;
+
 
 const US_FORMAT = new Intl.DateTimeFormat("en-US", {
    year: 'numeric',
@@ -56,6 +62,7 @@ var _MemoryManager: TSOS.MemoryManager;
 var _ReadyQueue: TSOS.Queue;              // Processes waiting for the CPU, in Round Robin order.
 var _Scheduler: TSOS.Scheduler;
 var _Dispatcher: TSOS.Dispatcher;
+var _Disk: TSOS.Disk;
 
 var _OSclock: number = 0;  // Page 23.
 
