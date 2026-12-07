@@ -96,6 +96,7 @@ module TSOS {
             this.commandList.push(new ShellCommand(this.shellKillAll, "killall", "- Kills all processes."));
             this.commandList.push(new ShellCommand(this.shellQuantum, "q", "<int> - Sets the Round Robin quantum (CPU cycles)."));
             this.commandList.push(new ShellCommand(this.shellClearMem, "clearmem", "- Clears all memory partitions."));
+            this.commandList.push(new ShellCommand(this.shellFormat, "format", "- Initializes the disk."));
             this.commandList.push(new ShellCommand(this.shellBSOD, "bsod", "- Triggers a kernel error to test the blue screen."));
             this.commandList.push(new ShellCommand(this.shellDirewolf, "direwolf", "[name] - Calls a direwolf to guard Winterfell."));
             // Display the initial prompt.
@@ -449,6 +450,18 @@ module TSOS {
             }
             _MemoryManager.clearMemory();
             _StdOut.putText("Memory cleared.");
+        }
+
+        //
+        // Disk commands. The disk driver does the work and throws an Error with a message on failure.
+        //
+        public shellFormat(args: string[]): void {
+            if (args.length !== 0) {
+                _StdOut.putText("Usage: format");
+                return;
+            }
+            _krnDiskDriver.format(false);
+            _StdOut.putText("Disk formatted.");
         }
 
         public shellBSOD(args: string[]): void {
