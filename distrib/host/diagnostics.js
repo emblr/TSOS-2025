@@ -49,7 +49,7 @@ var TSOS;
             this.cpuCells = this.row(cpuBody, Array(7).fill("--"));
             // The scheduler panel is narrow, so each value gets its own labeled row.
             this.schedulerCells = [];
-            const labels = ["Running", "Ready queue", "Resident list", "Quantum"];
+            const labels = ["Algorithm", "Running", "Ready queue", "Resident list", "Quantum"];
             for (let i = 0; i < labels.length; i++) {
                 const cells = this.row(schedulerBody, ["--"]);
                 const label = document.createElement("th");
@@ -149,7 +149,7 @@ var TSOS;
             }
             return "";
         }
-        // Running process, Ready queue order, processes still resident (loaded but not started), and the quantum.
+        // Algorithm, running process, Ready queue order, processes still resident (loaded but not started), and the quantum.
         static updateScheduler(running) {
             let readyText = "";
             for (let i = 0; i < _ReadyQueue.getSize(); i++) {
@@ -169,6 +169,7 @@ var TSOS;
                 }
             }
             this.updateRow(this.schedulerCells, [
+                _Scheduler.algorithmName(),
                 running !== null ? "PID " + running.pid : "None",
                 readyText !== "" ? readyText : "Empty",
                 residentText !== "" ? residentText : "Empty",
@@ -189,7 +190,8 @@ var TSOS;
             for (let i = 0; i < _MemoryManager.residentList.length; i++) {
                 const process = _MemoryManager.residentList[i];
                 let quantumText = "--";
-                if (process === running) {
+                // The quantum only counts under Round Robin.
+                if (process === running && _Scheduler.algorithm === "rr") {
                     quantumText = _Scheduler.cyclesUsed + "/" + _Scheduler.quantum;
                 }
                 // A process on the disk has no partition, so it has no segment or base.

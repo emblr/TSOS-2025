@@ -95,6 +95,8 @@ module TSOS {
             this.commandList.push(new ShellCommand(this.shellKill, "kill", "<pid> - Kills one process."));
             this.commandList.push(new ShellCommand(this.shellKillAll, "killall", "- Kills all processes."));
             this.commandList.push(new ShellCommand(this.shellQuantum, "q", "<int> - Sets the Round Robin quantum (CPU cycles)."));
+            this.commandList.push(new ShellCommand(this.shellGetSchedule, "getschedule", "- Shows the CPU scheduling algorithm."));
+            this.commandList.push(new ShellCommand(this.shellSetSchedule, "setschedule", "<rr|fcfs|priority> - Sets the CPU scheduling algorithm."));
             this.commandList.push(new ShellCommand(this.shellClearMem, "clearmem", "- Clears all memory partitions."));
             this.commandList.push(new ShellCommand(this.shellFormat, "format", "[-quick] - Initializes the disk."));
             this.commandList.push(new ShellCommand(this.shellCreate, "create", "<filename> - Creates a file."));
@@ -458,6 +460,22 @@ module TSOS {
             _Scheduler.quantum = Number(args[0]);
             _Kernel.krnTrace("Scheduler: quantum set to " + _Scheduler.quantum + ".");
             _StdOut.putText("Quantum set to " + _Scheduler.quantum + " cycles.");
+        }
+
+        public shellGetSchedule(args: string[]): void {
+            _StdOut.putText("Scheduling algorithm: " + _Scheduler.algorithmName() + " (" + _Scheduler.algorithm + ").");
+        }
+
+        // The new algorithm takes effect at the next scheduling decision; the running process is not interrupted.
+        public shellSetSchedule(args: string[]): void {
+            if (args.length !== 1 || (args[0] !== "rr" && args[0] !== "fcfs" && args[0] !== "priority")) {
+                _StdOut.putText("Usage: setschedule <rr|fcfs|priority>");
+                return;
+            }
+            _Scheduler.algorithm = args[0];
+            _Scheduler.cyclesUsed = 0;
+            _Kernel.krnTrace("Scheduler: algorithm set to " + _Scheduler.algorithmName() + ".");
+            _StdOut.putText("Scheduling algorithm set to " + _Scheduler.algorithmName() + ".");
         }
 
         public shellClearMem(args: string[]): void {
