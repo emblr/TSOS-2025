@@ -117,13 +117,23 @@ namespace TSOS {
         }
 
         // Roll out the memory process that will wait longest for the CPU: the one nearest the back of the
-        // Ready queue. If none of the ready processes are in memory, use one that is loaded but not started.
+        // Ready queue, or under priority scheduling the one with the highest priority number.
+        // If none of the ready processes are in memory, use one that is loaded but not started.
         private chooseVictim(): ProcessControlBlock | null {
+            let victim: ProcessControlBlock | null = null;
             for (let i = _ReadyQueue.getSize() - 1; i >= 0; i--) {
                 const waiting: ProcessControlBlock = _ReadyQueue.q[i];
                 if (waiting.location === "Memory") {
-                    return waiting;
+                    if (_Scheduler.algorithm !== "priority") {
+                        return waiting;
+                    }
+                    if (victim === null || waiting.priority > victim.priority) {
+                        victim = waiting;
+                    }
                 }
+            }
+            if (victim !== null) {
+                return victim;
             }
             for (let i = 0; i < this.partitions.length; i++) {
                 const owner = this.partitions[i];

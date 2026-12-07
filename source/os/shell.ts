@@ -88,7 +88,7 @@ module TSOS {
             sc = new ShellCommand(this.shellStatus, "status", "<message> - Sets the taskbar status.");
             this.commandList[this.commandList.length] = sc;
 
-            this.commandList.push(new ShellCommand(this.shellLoad, "load", "- Loads hex program input into memory and returns a PID."));
+            this.commandList.push(new ShellCommand(this.shellLoad, "load", "[priority] - Loads hex program input into memory and returns a PID. Lower priority numbers run first."));
             this.commandList.push(new ShellCommand(this.shellRun, "run", "<pid> - Executes a loaded program."));
             this.commandList.push(new ShellCommand(this.shellRunAll, "runall", "- Executes all loaded programs."));
             this.commandList.push(new ShellCommand(this.shellPs, "ps", "- Lists the PID and state of all processes."));
@@ -348,10 +348,11 @@ module TSOS {
         }
 
         public shellLoad(args: string[]): void {
-            if (args.length > 0) {
-                _StdOut.putText("Usage: load (reads the Program Input area)");
+            if (args.length > 1 || (args.length === 1 && !/^\d+$/.test(args[0]))) {
+                _StdOut.putText("Usage: load [priority] (reads the Program Input area; priority is a whole number, default 0)");
                 return;
             }
+            const priority = args.length === 1 ? Number(args[0]) : 0;
             const input = Control.hostReadProgramInput();
             if (input.trim() === "") {
                 _StdOut.putText("Program input is empty. Enter hex digits first.");
@@ -369,10 +370,11 @@ module TSOS {
                 }
                 try {
                     const process = _MemoryManager.load(program);
+                    process.priority = priority;
                     if (process.location === "Disk") {
-                        _StdOut.putText("Loaded PID " + process.pid + " (" + program.length + " bytes) to disk; memory is full.");
+                        _StdOut.putText("Loaded PID " + process.pid + " (" + program.length + " bytes, priority " + priority + ") to disk; memory is full.");
                     } else {
-                        _StdOut.putText("Loaded PID " + process.pid + " (" + program.length + " bytes) into partition " + process.segment + ".");
+                        _StdOut.putText("Loaded PID " + process.pid + " (" + program.length + " bytes, priority " + priority + ") into partition " + process.segment + ".");
                     }
                 } catch (error) {
                     _StdOut.putText(error instanceof Error ? error.message : "Unable to load program.");
