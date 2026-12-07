@@ -3,6 +3,8 @@ namespace TSOS {
         private static memoryCells: HTMLTableCellElement[] = [];
         private static cpuCells: HTMLTableCellElement[] = [];
         private static schedulerCells: HTMLTableCellElement[] = [];
+        // One row of cells per disk block, in track:sector:block order.
+        private static diskRows: HTMLTableCellElement[][] = [];
 
         private static hex(value: number, width: number = 2): string {
             return value.toString(16).toUpperCase().padStart(width, "0");
@@ -47,6 +49,45 @@ namespace TSOS {
             this.cpuCells = this.row(cpuBody, Array(7).fill("--"));
             this.schedulerCells = this.row(schedulerBody, ["--", "--", "--", "--"]);
             this.showNoProcesses(processBody);
+            this.initDisk();
+        }
+
+        // Disk viewer: T:S:B, in use, next pointer, and the 60 data bytes in hex for every block.
+        private static initDisk(): void {
+            const diskBody = document.getElementById("diskState");
+            if (!diskBody) {
+                return;
+            }
+            diskBody.replaceChildren();
+            this.diskRows = [];
+            for (let t = 0; t < DISK_TRACKS; t++) {
+                for (let s = 0; s < DISK_SECTORS; s++) {
+                    for (let b = 0; b < DISK_BLOCKS; b++) {
+                        this.diskRows.push(this.row(diskBody, [t + ":" + s + ":" + b, "--", "--", "--"]));
+                    }
+                }
+            }
+        }
+
+        private static updateDisk(): void {
+            let index = 0;
+            for (let t = 0; t < DISK_TRACKS; t++) {
+                for (let s = 0; s < DISK_SECTORS; s++) {
+                    for (let b = 0; b < DISK_BLOCKS; b++) {
+                        const bytes = _Disk.readBlock(t, s, b);
+                        let data = "";
+                        for (let i = 4; i < bytes.length; i++) {
+                            data += this.hex(bytes[i]);
+                        }
+                        const cells = this.diskRows[index];
+                        this.updateRow(cells, [t + ":" + s + ":" + b, String(bytes[0]),
+                            bytes[1] + ":" + bytes[2] + ":" + bytes[3], data]);
+                        // Gray out free blocks so the ones in use stand out.
+                        cells[0].parentElement!.classList.toggle("disk-free", bytes[0] === 0);
+                        index++;
+                    }
+                }
+            }
         }
 
         private static updateRow(cells: HTMLTableCellElement[], values: string[]): void {
@@ -88,6 +129,9 @@ namespace TSOS {
                 _CPU.isExecuting ? (_Kernel.singleStep ? "Waiting for step" : "Running") : "Idle"]);
             this.updateScheduler(running);
             this.updateProcesses(running);
+            if (_Disk && this.diskRows.length > 0) {
+                this.updateDisk();
+            }
         }
 
         // Running process, Ready queue order, processes still resident (loaded but not started), and the quantum.
