@@ -90,6 +90,8 @@ module TSOS {
 
             this.commandList.push(new ShellCommand(this.shellLoad, "load", "- Loads hex program input into memory and returns a PID."));
             this.commandList.push(new ShellCommand(this.shellRun, "run", "<pid> - Executes a loaded program."));
+            this.commandList.push(new ShellCommand(this.shellRunAll, "runall", "- Executes all loaded programs."));
+            this.commandList.push(new ShellCommand(this.shellPs, "ps", "- Lists the PID and state of all processes."));
             this.commandList.push(new ShellCommand(this.shellBSOD, "bsod", "- Triggers a kernel error to test the blue screen."));
             this.commandList.push(new ShellCommand(this.shellDirewolf, "direwolf", "[name] - Calls a direwolf to guard Winterfell."));
             // Display the initial prompt.
@@ -366,6 +368,32 @@ module TSOS {
                 _Kernel.krnRunProgram(Number(args[0]));
             } catch (error) {
                 _StdOut.putText(error instanceof Error ? error.message : "Unable to run program.");
+            }
+        }
+
+        public shellRunAll(args: string[]): void {
+            const started = _Kernel.krnRunAll();
+            if (started === 0) {
+                _StdOut.putText("No loaded programs to run.");
+            } else {
+                _StdOut.putText("Running " + started + " program(s).");
+            }
+        }
+
+        public shellPs(args: string[]): void {
+            let found = false;
+            for (let i = 0; i < _MemoryManager.residentList.length; i++) {
+                const process = _MemoryManager.residentList[i];
+                if (process.state !== "terminated") {
+                    if (found) {
+                        _StdOut.advanceLine();
+                    }
+                    _StdOut.putText("PID " + process.pid + ": " + process.state);
+                    found = true;
+                }
+            }
+            if (!found) {
+                _StdOut.putText("No processes.");
             }
         }
 

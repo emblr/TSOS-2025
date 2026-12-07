@@ -194,6 +194,19 @@ module TSOS {
             _Scheduler.admit(process);
         }
 
+        // runall: hand every resident process to the scheduler, in PID order. Returns how many were started.
+        public krnRunAll(): number {
+            let started = 0;
+            for (let i = 0; i < _MemoryManager.residentList.length; i++) {
+                const process = _MemoryManager.residentList[i];
+                if (process.state === "resident") {
+                    _Scheduler.admit(process);
+                    started++;
+                }
+            }
+            return started;
+        }
+
         public krnSystemCall(pid: number, operation: number, value: number): void {
             const process = _MemoryManager.currentProcess;
             if (!process || process.pid !== pid || process.state !== "running") {
