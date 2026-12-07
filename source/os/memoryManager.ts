@@ -41,7 +41,7 @@ namespace TSOS {
             }
             const segment = this.findFreePartition();
             if (segment === -1) {
-                throw new Error("Memory is full.");
+                throw new Error("Memory is full. Run or kill a program, or use clearmem.");
             }
 
             const base = segment * this.partitionSize;
@@ -79,5 +79,17 @@ namespace TSOS {
             return null;
         }
 
+        // Clears every partition. The shell only allows this when nothing is ready or running,
+        // so the only live processes left are resident ones, which no longer exist once memory is wiped.
+        public clearMemory(): void {
+            this.accessor.clear();
+            for (let i = 0; i < this.partitions.length; i++) {
+                const owner = this.partitions[i];
+                if (owner !== null && owner.state !== "terminated") {
+                    owner.state = "terminated";
+                }
+                this.partitions[i] = null;
+            }
+        }
     }
 }

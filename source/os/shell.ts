@@ -94,6 +94,8 @@ module TSOS {
             this.commandList.push(new ShellCommand(this.shellPs, "ps", "- Lists the PID and state of all processes."));
             this.commandList.push(new ShellCommand(this.shellKill, "kill", "<pid> - Kills one process."));
             this.commandList.push(new ShellCommand(this.shellKillAll, "killall", "- Kills all processes."));
+            this.commandList.push(new ShellCommand(this.shellQuantum, "q", "<int> - Sets the Round Robin quantum (CPU cycles)."));
+            this.commandList.push(new ShellCommand(this.shellClearMem, "clearmem", "- Clears all memory partitions."));
             this.commandList.push(new ShellCommand(this.shellBSOD, "bsod", "- Triggers a kernel error to test the blue screen."));
             this.commandList.push(new ShellCommand(this.shellDirewolf, "direwolf", "[name] - Calls a direwolf to guard Winterfell."));
             // Display the initial prompt.
@@ -427,6 +429,26 @@ module TSOS {
             if (killed === 0) {
                 _StdOut.putText("No processes to kill.");
             }
+        }
+
+        public shellQuantum(args: string[]): void {
+            if (args.length !== 1 || !/^\d+$/.test(args[0]) || Number(args[0]) < 1) {
+                _StdOut.putText("Usage: q <int> (a whole number of CPU cycles, at least 1)");
+                return;
+            }
+            _Scheduler.quantum = Number(args[0]);
+            _Kernel.krnTrace("Scheduler: quantum set to " + _Scheduler.quantum + ".");
+            _StdOut.putText("Quantum set to " + _Scheduler.quantum + " cycles.");
+        }
+
+        public shellClearMem(args: string[]): void {
+            // Wiping memory under a running or waiting program would corrupt it, so refuse until they are done.
+            if (_MemoryManager.currentProcess !== null || !_ReadyQueue.isEmpty()) {
+                _StdOut.putText("Cannot clear memory while processes are running. Use killall first.");
+                return;
+            }
+            _MemoryManager.clearMemory();
+            _StdOut.putText("Memory cleared.");
         }
 
         public shellBSOD(args: string[]): void {
