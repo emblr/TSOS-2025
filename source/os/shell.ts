@@ -98,6 +98,7 @@ module TSOS {
             this.commandList.push(new ShellCommand(this.shellClearMem, "clearmem", "- Clears all memory partitions."));
             this.commandList.push(new ShellCommand(this.shellFormat, "format", "[-quick] - Initializes the disk."));
             this.commandList.push(new ShellCommand(this.shellCreate, "create", "<filename> - Creates a file."));
+            this.commandList.push(new ShellCommand(this.shellWrite, "write", "<filename> \"data\" - Writes the data to a file."));
             this.commandList.push(new ShellCommand(this.shellBSOD, "bsod", "- Triggers a kernel error to test the blue screen."));
             this.commandList.push(new ShellCommand(this.shellDirewolf, "direwolf", "[name] - Calls a direwolf to guard Winterfell."));
             // Display the initial prompt.
@@ -476,6 +477,21 @@ module TSOS {
                 _StdOut.putText("Created " + args[0] + ".");
             } catch (error) {
                 _StdOut.putText(error instanceof Error ? error.message : "Unable to create file.");
+            }
+        }
+
+        public shellWrite(args: string[]): void {
+            // The shell splits input on spaces, so put the quoted data back together first.
+            const data = args.slice(1).join(" ");
+            if (args.length < 2 || data.length < 2 || data.charAt(0) !== "\"" || data.charAt(data.length - 1) !== "\"") {
+                _StdOut.putText("Usage: write <filename> \"data\"");
+                return;
+            }
+            try {
+                _krnDiskDriver.writeFile(args[0], data.substring(1, data.length - 1));
+                _StdOut.putText("Wrote to " + args[0] + ".");
+            } catch (error) {
+                _StdOut.putText(error instanceof Error ? error.message : "Unable to write file.");
             }
         }
 
