@@ -142,6 +142,13 @@ var TSOS;
                 this.updateDisk();
             }
         }
+        // Marks processes that are swapped out, so the queues show where each process is.
+        static diskMark(process) {
+            if (process.location === "Disk") {
+                return " (disk)";
+            }
+            return "";
+        }
         // Running process, Ready queue order, processes still resident (loaded but not started), and the quantum.
         static updateScheduler(running) {
             let readyText = "";
@@ -149,7 +156,7 @@ var TSOS;
                 if (i > 0) {
                     readyText += ", ";
                 }
-                readyText += "PID " + _ReadyQueue.q[i].pid;
+                readyText += "PID " + _ReadyQueue.q[i].pid + this.diskMark(_ReadyQueue.q[i]);
             }
             let residentText = "";
             for (let i = 0; i < _MemoryManager.residentList.length; i++) {
@@ -158,7 +165,7 @@ var TSOS;
                     if (residentText !== "") {
                         residentText += ", ";
                     }
-                    residentText += "PID " + process.pid;
+                    residentText += "PID " + process.pid + this.diskMark(process);
                 }
             }
             this.updateRow(this.schedulerCells, [
@@ -185,8 +192,15 @@ var TSOS;
                 if (process === running) {
                     quantumText = _Scheduler.cyclesUsed + "/" + _Scheduler.quantum;
                 }
-                this.row(processBody, [String(process.pid), process.state, process.location, String(process.segment),
-                    this.hex(process.base, 4), this.hex(process.limit, 4), String(process.priority),
+                // A process on the disk has no partition, so it has no segment or base.
+                let segmentText = String(process.segment);
+                let baseText = this.hex(process.base, 4);
+                if (process.location === "Disk") {
+                    segmentText = "--";
+                    baseText = "--";
+                }
+                this.row(processBody, [String(process.pid), process.state, process.location, segmentText,
+                    baseText, this.hex(process.limit, 4), String(process.priority),
                     this.hex(process.PC), this.hex(process.IR), this.hex(process.Acc), this.hex(process.Xreg),
                     this.hex(process.Yreg), String(process.Zflag), quantumText,
                     String(process.turnaround), String(process.wait)]);

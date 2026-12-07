@@ -363,7 +363,7 @@ var TSOS;
                     if (found) {
                         _StdOut.advanceLine();
                     }
-                    _StdOut.putText("PID " + process.pid + ": " + process.state);
+                    _StdOut.putText("PID " + process.pid + ": " + process.state + " (" + process.location + ")");
                     found = true;
                 }
             }
