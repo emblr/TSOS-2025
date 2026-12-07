@@ -82,7 +82,7 @@ namespace TSOS {
         }
 
         private writeSwapFile(process: ProcessControlBlock, image: number[]): void {
-            // The disk survives a Reset but PIDs start over, so a file with this name would be stale.
+            // Clear out any file that already has this name (for example, one a user made by hand).
             try {
                 _krnDiskDriver.deleteFile(this.swapFileName(process));
             } catch (error) {
@@ -165,6 +165,21 @@ namespace TSOS {
             process.base = segment * this.partitionSize;
             _krnDiskDriver.deleteFile(this.swapFileName(process));
             _Kernel.krnTrace("Swapper: rolled in PID " + process.pid + " from disk to partition " + segment + ".");
+        }
+
+        // The disk survives a Reset but processes don't, so any swap file found at boot is left over.
+        // Deleting them frees the space they hold. Only names made by swapFileName (.swap plus a number) match.
+        public removeLeftoverSwapFiles(): void {
+            if (!_krnDiskDriver.isFormatted()) {
+                return;
+            }
+            const names = _krnDiskDriver.listFiles();
+            for (let i = 0; i < names.length; i++) {
+                if (/^\.swap\d+$/.test(names[i])) {
+                    _krnDiskDriver.deleteFile(names[i]);
+                    _Kernel.krnTrace("Swapper: deleted leftover swap file " + names[i] + ".");
+                }
+            }
         }
 
         // A process that ends while on the disk no longer needs its swap file.

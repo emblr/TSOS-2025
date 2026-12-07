@@ -47,6 +47,7 @@ module TSOS {
             _krnDiskDriver = new DeviceDriverDisk();
             _krnDiskDriver.driverEntry();
             this.krnTrace(_krnDiskDriver.status);
+            _MemoryManager.removeLeftoverSwapFiles();
 
             // Enable the OS Interrupts.  (Not the CPU clock interrupt, as that is done in the hardware sim.)
             this.krnTrace("Enabling the interrupts.");
