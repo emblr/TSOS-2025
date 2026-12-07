@@ -67,6 +67,7 @@ var TSOS;
             this.commandList.push(new TSOS.ShellCommand(this.shellRead, "read", "<filename> - Displays a file's contents."));
             this.commandList.push(new TSOS.ShellCommand(this.shellWrite, "write", "<filename> \"data\" - Writes the data to a file."));
             this.commandList.push(new TSOS.ShellCommand(this.shellDelete, "delete", "<filename> - Removes a file."));
+            this.commandList.push(new TSOS.ShellCommand(this.shellCopy, "copy", "<existing> <new> - Copies a file."));
             this.commandList.push(new TSOS.ShellCommand(this.shellBSOD, "bsod", "- Triggers a kernel error to test the blue screen."));
             this.commandList.push(new TSOS.ShellCommand(this.shellDirewolf, "direwolf", "[name] - Calls a direwolf to guard Winterfell."));
             // Display the initial prompt.
@@ -475,6 +476,19 @@ var TSOS;
             }
             catch (error) {
                 _StdOut.putText(error instanceof Error ? error.message : "Unable to delete file.");
+            }
+        }
+        shellCopy(args) {
+            if (args.length !== 2) {
+                _StdOut.putText("Usage: copy <existing filename> <new filename>");
+                return;
+            }
+            try {
+                _krnDiskDriver.copyFile(args[0], args[1]);
+                _StdOut.putText("Copied " + args[0] + " to " + args[1] + ".");
+            }
+            catch (error) {
+                _StdOut.putText(error instanceof Error ? error.message : "Unable to copy file.");
             }
         }
         shellBSOD(args) {
