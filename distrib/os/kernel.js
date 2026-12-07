@@ -223,16 +223,24 @@ var TSOS;
                 this.krnTerminateProcess(pid, "Unknown system call X=" + operation + ".");
             }
         }
-        // Ends the running process (program exit, error, or Ctrl-C). Its partition is free afterward.
-        krnTerminateProcess(pid, reason = "") {
+        // Ends a process in any state (program exit, error, Ctrl-C, kill, killall).
+        // Afterward it is off the CPU, out of the Ready queue, and its partition is free, so no zombie is left.
+        // showPrompt is false when a shell command calls this, because the shell prints its own prompt.
+        krnTerminateProcess(pid, reason = "", showPrompt = true) {
             const process = _MemoryManager.getProcess(pid);
-            if (process === null || process.state !== "running") {
+            if (process === null || process.state === "terminated") {
                 return;
             }
-            _CPU.isExecuting = false;
-            _CPU.saveState(process);
-            _MemoryManager.currentProcess = null;
-            this.pendingSteps = 0;
+            const wasRunning = process.state === "running";
+            if (wasRunning) {
+                _CPU.isExecuting = false;
+                _CPU.saveState(process);
+                _MemoryManager.currentProcess = null;
+                this.pendingSteps = 0;
+            }
+            else if (process.state === "ready") {
+                _ReadyQueue.remove(process);
+            }
             process.state = "terminated";
             if (_StdOut.currentXPosition > 0) {
                 _StdOut.advanceLine();
@@ -243,10 +251,14 @@ var TSOS;
             }
             this.krnTrace("Terminated PID " + pid + (reason ? ": " + reason : ""));
             // The CPU is free now, so let the dispatcher start the next ready process.
-            _Scheduler.requestContextSwitch("PID " + pid + " terminated");
-            _OsShell.putPrompt();
-            // Redraw anything the user had typed before the program's message interrupted the line.
-            _StdOut.putText(_StdOut.buffer);
+            if (wasRunning) {
+                _Scheduler.requestContextSwitch("PID " + pid + " terminated");
+            }
+            if (showPrompt) {
+                _OsShell.putPrompt();
+                // Redraw anything the user had typed before the program's message interrupted the line.
+                _StdOut.putText(_StdOut.buffer);
+            }
         }
         krnTimerISR() {
             // The built-in TIMER (not clock) Interrupt Service Routine (as opposed to an ISR coming from a device driver). {

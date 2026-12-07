@@ -31,6 +31,15 @@ var TSOS;
             }
             return retVal;
         }
+        // Removes one specific element from anywhere in the queue (used when killing a waiting process).
+        remove(element) {
+            for (var i = 0; i < this.q.length; i++) {
+                if (this.q[i] === element) {
+                    this.q.splice(i, 1);
+                    return;
+                }
+            }
+        }
         toString() {
             var retVal = "";
             for (var i in this.q) {
