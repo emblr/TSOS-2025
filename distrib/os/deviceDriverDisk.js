@@ -168,7 +168,11 @@ var TSOS;
                 this.writeHeader(current, 1, next, chunk);
                 current = next;
             }
-            this.setSize(directory, size);
+            // Every name linked to this data gets the new size.
+            const names = this.namesUsing(first);
+            for (let i = 0; i < names.length; i++) {
+                this.setSize(names[i], size);
+            }
             _Kernel.krnTrace("Disk: wrote " + bytes.length + " bytes to " + name + " in " + needed + " block(s).");
         }
         readFile(name) {
@@ -191,18 +195,47 @@ var TSOS;
             return text;
         }
         // Deleting only clears the in-use flags. The names, data, and pointers stay on the disk.
+        // If another name is linked to the same data, only this name is removed and the data stays.
         deleteFile(name) {
             this.checkFormatted();
             const directory = this.findFile(name);
             if (directory === null) {
                 throw new Error("File " + name + " does not exist.");
             }
-            const chain = this.chainOf(this.nextOf(directory));
+            const first = this.nextOf(directory);
+            this.setInUse(directory, 0);
+            if (this.namesUsing(first).length > 0) {
+                _Kernel.krnTrace("Disk: deleted the name " + name + "; its data is still linked to another name.");
+                return;
+            }
+            const chain = this.chainOf(first);
             for (let i = 0; i < chain.length; i++) {
                 this.setInUse(chain[i], 0);
             }
-            this.setInUse(directory, 0);
             _Kernel.krnTrace("Disk: deleted " + name + ".");
+        }
+        // A link is a second directory entry pointing to the same first data block, so both names
+        // share one copy of the data: a write through either name is seen through the other.
+        // The data is freed only when the last linked name is deleted.
+        linkFile(existing, newName) {
+            this.checkFormatted();
+            this.checkName(newName);
+            const directory = this.findFile(existing);
+            if (directory === null) {
+                throw new Error("File " + existing + " does not exist.");
+            }
+            if (this.findFile(newName) !== null) {
+                throw new Error("File " + newName + " already exists.");
+            }
+            const entry = this.findFreeBlock(0, 1);
+            if (entry === null) {
+                throw new Error("The directory is full.");
+            }
+            // Copy the existing entry (pointer, date, and size), then give it the new name.
+            const bytes = this.readAt(directory);
+            this.putName(bytes, newName);
+            _Disk.writeBlock(entry[0], entry[1], entry[2], bytes);
+            _Kernel.krnTrace("Disk: linked " + newName + " to " + existing + ".");
         }
         copyFile(source, destination) {
             const text = this.readFile(source);
@@ -229,10 +262,7 @@ var TSOS;
             }
             // Replace only the name bytes so the create date and size are kept.
             const bytes = this.readAt(directory);
-            const name = this.nameToData(newName);
-            for (let i = 0; i <= this.MAX_NAME_LENGTH; i++) {
-                bytes[this.HEADER_SIZE + i] = name[i];
-            }
+            this.putName(bytes, newName);
             _Disk.writeBlock(directory[0], directory[1], directory[2], bytes);
             _Kernel.krnTrace("Disk: renamed " + oldName + " to " + newName + ".");
         }
@@ -387,6 +417,29 @@ var TSOS;
                 data[i] = name.charCodeAt(i);
             }
             return data;
+        }
+        // Overwrites the name bytes (and its 00 terminator) of a directory block, leaving the rest alone.
+        putName(bytes, name) {
+            const data = this.nameToData(name);
+            for (let i = 0; i <= this.MAX_NAME_LENGTH; i++) {
+                bytes[this.HEADER_SIZE + i] = data[i];
+            }
+        }
+        // Directory blocks of every in-use file whose data starts at this block (more than one when linked).
+        namesUsing(first) {
+            const names = [];
+            for (let s = 0; s < _Disk.sectors; s++) {
+                for (let b = 0; b < _Disk.blocks; b++) {
+                    if (s === 0 && b === 0) {
+                        continue;
+                    }
+                    const bytes = _Disk.readBlock(0, s, b);
+                    if (bytes[0] === 1 && bytes[1] === first[0] && bytes[2] === first[1] && bytes[3] === first[2]) {
+                        names.push([0, s, b]);
+                    }
+                }
+            }
+            return names;
         }
         // Formats a directory block's create date as MM/DD/YYYY HH:MM.
         dateText(bytes) {

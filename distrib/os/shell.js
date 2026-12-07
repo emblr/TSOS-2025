@@ -71,6 +71,7 @@ var TSOS;
             this.commandList.push(new TSOS.ShellCommand(this.shellDelete, "delete", "<filename> - Removes a file."));
             this.commandList.push(new TSOS.ShellCommand(this.shellCopy, "copy", "<existing> <new> - Copies a file."));
             this.commandList.push(new TSOS.ShellCommand(this.shellRename, "rename", "<current> <new> - Renames a file."));
+            this.commandList.push(new TSOS.ShellCommand(this.shellLink, "link", "<existing> <new> - Gives a file a second name that shares its data."));
             this.commandList.push(new TSOS.ShellCommand(this.shellLs, "ls", "[-a] - Lists the files on the disk. -a adds hidden files, sizes, and dates."));
             this.commandList.push(new TSOS.ShellCommand(this.shellBSOD, "bsod", "- Triggers a kernel error to test the blue screen."));
             this.commandList.push(new TSOS.ShellCommand(this.shellDirewolf, "direwolf", "[name] - Calls a direwolf to guard Winterfell."));
@@ -539,6 +540,19 @@ var TSOS;
             }
             catch (error) {
                 _StdOut.putText(error instanceof Error ? error.message : "Unable to rename file.");
+            }
+        }
+        shellLink(args) {
+            if (args.length !== 2) {
+                _StdOut.putText("Usage: link <existing filename> <new filename>");
+                return;
+            }
+            try {
+                _krnDiskDriver.linkFile(args[0], args[1]);
+                _StdOut.putText("Linked " + args[1] + " to " + args[0] + ". Both names share the same data.");
+            }
+            catch (error) {
+                _StdOut.putText(error instanceof Error ? error.message : "Unable to link file.");
             }
         }
         shellLs(args) {
