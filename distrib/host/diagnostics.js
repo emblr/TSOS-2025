@@ -30,7 +30,7 @@ var TSOS;
             cpuBody.replaceChildren();
             pcbBody.replaceChildren();
             this.memoryCells = [];
-            for (let address = 0; address < 256; address += 16) {
+            for (let address = 0; address < PARTITION_SIZE * PARTITION_COUNT; address += 16) {
                 const cells = this.row(memoryBody, Array(16).fill("--"));
                 const label = document.createElement("th");
                 label.scope = "row";
@@ -56,12 +56,18 @@ var TSOS;
             if (!_Memory || !_CPU || !_MemoryManager) {
                 return;
             }
+            const running = _MemoryManager.currentProcess;
+            // The CPU's PC is relative to the running partition, so add its base to find the physical cell.
+            let pcAddress = -1;
+            if (running !== null) {
+                pcAddress = running.base + _CPU.PC;
+            }
             const bytes = _Memory.snapshot();
             this.memoryCells.forEach((cell, address) => {
                 const value = this.hex(bytes[address]);
                 const changed = cell.textContent !== "--" && cell.textContent !== value;
                 cell.classList.toggle("memory-changed", changed);
-                cell.classList.toggle("memory-pc", _CPU.isExecuting && address === _CPU.PC);
+                cell.classList.toggle("memory-pc", _CPU.isExecuting && address === pcAddress);
                 if (cell.textContent !== value) {
                     cell.textContent = value;
                 }

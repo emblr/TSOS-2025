@@ -1,9 +1,9 @@
 "use strict";
-/* Adapted from the CMPT 221 tsiraM memory model: one 256-byte bank. */
+/* Adapted from the CMPT 221 tsiraM memory model: one bank holding all three 256-byte partitions. */
 var TSOS;
 (function (TSOS) {
     class Memory {
-        size = 0x100;
+        size = PARTITION_SIZE * PARTITION_COUNT;
         bytes = new Uint8Array(this.size);
         MAR = 0;
         MDR = 0;
@@ -24,7 +24,7 @@ var TSOS;
         }
         setMAR(address) {
             if (!Number.isInteger(address) || address < 0 || address >= this.size) {
-                throw new RangeError("Memory address must be an integer from 0 to 255.");
+                throw new RangeError("Memory address must be an integer from 0 to " + (this.size - 1) + ".");
             }
             this.MAR = address;
         }

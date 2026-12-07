@@ -1,7 +1,7 @@
-/* Adapted from the CMPT 221 tsiraM memory model: one 256-byte bank. */
+/* Adapted from the CMPT 221 tsiraM memory model: one bank holding all three 256-byte partitions. */
 namespace TSOS {
     export class Memory {
-        public readonly size: number = 0x100;
+        public readonly size: number = PARTITION_SIZE * PARTITION_COUNT;
         private readonly bytes = new Uint8Array(this.size);
         private MAR: number = 0;
         private MDR: number = 0;
@@ -27,7 +27,7 @@ namespace TSOS {
 
         public setMAR(address: number): void {
             if (!Number.isInteger(address) || address < 0 || address >= this.size) {
-                throw new RangeError("Memory address must be an integer from 0 to 255.");
+                throw new RangeError("Memory address must be an integer from 0 to " + (this.size - 1) + ".");
             }
             this.MAR = address;
         }

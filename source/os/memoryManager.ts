@@ -1,36 +1,83 @@
 namespace TSOS {
     export class MemoryManager {
+        // The process on the CPU right now.
         public currentProcess: ProcessControlBlock | null = null;
+        // Resident list: every process ever loaded, in PID order.
+        public residentList: ProcessControlBlock[] = [];
+        // The process that owns each partition, or null if the partition has never been used.
+        private partitions: (ProcessControlBlock | null)[] = [];
+        // PIDs only ever increase; they are never reset or reused.
         private nextPid: number = 0;
 
-        constructor(private accessor: MemoryAccessor, private capacity: number) {
+        constructor(private accessor: MemoryAccessor, private partitionSize: number, partitionCount: number) {
+            for (let i = 0; i < partitionCount; i++) {
+                this.partitions.push(null);
+            }
+        }
+
+        // A partition is free if it was never used or its process has terminated.
+        private findFreePartition(): number {
+            for (let i = 0; i < this.partitions.length; i++) {
+                const owner = this.partitions[i];
+                if (owner === null || owner.state === "terminated") {
+                    return i;
+                }
+            }
+            return -1;
         }
 
         public load(program: number[]): ProcessControlBlock {
-            // Validate everything before clearing the previous program.
+            // Validate everything before touching memory.
             if (program.length === 0) {
                 throw new Error("Program input is empty.");
             }
-            if (program.length > this.capacity) {
-                throw new Error("Program exceeds " + this.capacity + "-byte memory.");
+            if (program.length > this.partitionSize) {
+                throw new Error("Program exceeds the " + this.partitionSize + "-byte partition size.");
             }
-            if (program.some(byte => !Number.isInteger(byte) || byte < 0 || byte > 0xFF)) {
-                throw new Error("Program contains an invalid byte.");
+            for (let i = 0; i < program.length; i++) {
+                if (!Number.isInteger(program[i]) || program[i] < 0 || program[i] > 0xFF) {
+                    throw new Error("Program contains an invalid byte.");
+                }
             }
-            if (this.currentProcess && this.currentProcess.state === "running") {
-                throw new Error("Cannot load while a program is running.");
+            const segment = this.findFreePartition();
+            if (segment === -1) {
+                throw new Error("Memory is full.");
             }
 
-            this.accessor.clear();
-            for (let address = 0; address < program.length; address++) {
-                this.accessor.write(address, program[address]);
+            const base = segment * this.partitionSize;
+            // Aim the base/limit registers at the new partition so these writes cannot reach any other program.
+            this.accessor.setBounds(base, this.partitionSize);
+            for (let address = 0; address < this.partitionSize; address++) {
+                if (address < program.length) {
+                    this.accessor.write(address, program[address]);
+                } else {
+                    this.accessor.write(address, 0);
+                }
             }
-            // Part Two has one memory slot. A new load replaces its old process.
-            if (this.currentProcess) {
-                this.currentProcess.state = "terminated";
-            }
-            this.currentProcess = new ProcessControlBlock(this.nextPid++);
-            return this.currentProcess;
+            this.restoreRunningBounds();
+
+            const process = new ProcessControlBlock(this.nextPid, segment, base, this.partitionSize);
+            this.nextPid++;
+            this.partitions[segment] = process;
+            this.residentList.push(process);
+            return process;
         }
+
+        // Loading can happen while another program runs, so put the registers back on the running process.
+        private restoreRunningBounds(): void {
+            if (this.currentProcess !== null) {
+                this.accessor.setBounds(this.currentProcess.base, this.currentProcess.limit);
+            }
+        }
+
+        public getProcess(pid: number): ProcessControlBlock | null {
+            for (let i = 0; i < this.residentList.length; i++) {
+                if (this.residentList[i].pid === pid) {
+                    return this.residentList[i];
+                }
+            }
+            return null;
+        }
+
     }
 }

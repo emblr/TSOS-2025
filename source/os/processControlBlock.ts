@@ -10,7 +10,10 @@ namespace TSOS {
         public Yreg: number = 0;
         public Zflag: number = 0;
 
-        constructor(public readonly pid: number) {
+        constructor(public readonly pid: number,
+                    public segment: number,
+                    public base: number,
+                    public limit: number) {
         }
     }
 }

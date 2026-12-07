@@ -303,7 +303,7 @@ var TSOS;
                 }
                 try {
                     const process = _MemoryManager.load(program);
-                    _StdOut.putText("Loaded PID " + process.pid + " (" + program.length + " bytes).");
+                    _StdOut.putText("Loaded PID " + process.pid + " (" + program.length + " bytes) into partition " + process.segment + ".");
                 }
                 catch (error) {
                     _StdOut.putText(error instanceof Error ? error.message : "Unable to load program.");

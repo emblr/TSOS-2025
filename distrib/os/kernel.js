@@ -22,7 +22,7 @@ var TSOS;
             _KernelInterruptQueue = new TSOS.Queue(); // A (currently) non-priority queue for interrupt requests (IRQs).
             _KernelBuffers = new Array(); // Buffers... for the kernel.
             _KernelInputQueue = new TSOS.Queue(); // Where device input lands before being processed out somewhere.
-            _MemoryManager = new TSOS.MemoryManager(_MemoryAccessor, _Memory.size);
+            _MemoryManager = new TSOS.MemoryManager(_MemoryAccessor, PARTITION_SIZE, PARTITION_COUNT);
             // Initialize the console.
             _Console = new TSOS.Console(); // The command line interface / console I/O device.
             _Console.init();
@@ -157,15 +157,18 @@ var TSOS;
             }
         }
         krnRunProgram(pid) {
-            const process = _MemoryManager.currentProcess;
-            if (!process || process.pid !== pid) {
+            const process = _MemoryManager.getProcess(pid);
+            if (process === null) {
                 throw new Error("PID " + pid + " is not loaded in memory.");
             }
             if (process.state !== "loaded") {
-                throw new Error("Process is " + process.state + ". Load a program before running it.");
+                throw new Error("PID " + pid + " is " + process.state + ". Only loaded processes can be run.");
             }
             _CPU.init();
             this.pendingSteps = 0;
+            // Point the base/limit registers at this program's partition before it runs.
+            _MemoryAccessor.setBounds(process.base, process.limit);
+            _MemoryManager.currentProcess = process;
             process.state = "running";
             _CPU.saveState(process);
             _CPU.isExecuting = true;
@@ -207,15 +210,17 @@ var TSOS;
                 this.krnTerminateProcess(pid, "Unknown system call X=" + operation + ".");
             }
         }
+        // Ends the running process (program exit, error, or Ctrl-C). Its partition is free afterward.
         krnTerminateProcess(pid, reason = "") {
-            const process = _MemoryManager.currentProcess;
-            if (!process || process.pid !== pid || process.state !== "running") {
+            const process = _MemoryManager.getProcess(pid);
+            if (process === null || process.state !== "running") {
                 return;
             }
             _CPU.isExecuting = false;
             _CPU.saveState(process);
-            process.state = "terminated";
+            _MemoryManager.currentProcess = null;
             this.pendingSteps = 0;
+            process.state = "terminated";
             if (_StdOut.currentXPosition > 0) {
                 _StdOut.advanceLine();
             }

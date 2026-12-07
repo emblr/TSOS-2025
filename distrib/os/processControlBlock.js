@@ -3,6 +3,9 @@ var TSOS;
 (function (TSOS) {
     class ProcessControlBlock {
         pid;
+        segment;
+        base;
+        limit;
         state = "loaded";
         PC = 0;
         IR = 0;
@@ -10,8 +13,11 @@ var TSOS;
         Xreg = 0;
         Yreg = 0;
         Zflag = 0;
-        constructor(pid) {
+        constructor(pid, segment, base, limit) {
             this.pid = pid;
+            this.segment = segment;
+            this.base = base;
+            this.limit = limit;
         }
     }
     TSOS.ProcessControlBlock = ProcessControlBlock;

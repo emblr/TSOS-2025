@@ -20,6 +20,9 @@ const KEYBOARD_IRQ = 1;
 const SCROLL_IRQ = 2;
 const SYSCALL_IRQ = 3;
 const PROCESS_EXIT_IRQ = 4;
+// Memory is split into equal partitions, one user program per partition.
+const PARTITION_SIZE = 256;
+const PARTITION_COUNT = 3;
 const US_FORMAT = new Intl.DateTimeFormat("en-US", {
     year: 'numeric',
     month: 'long',
