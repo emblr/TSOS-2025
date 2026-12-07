@@ -103,6 +103,7 @@ module TSOS {
             this.commandList.push(new ShellCommand(this.shellDelete, "delete", "<filename> - Removes a file."));
             this.commandList.push(new ShellCommand(this.shellCopy, "copy", "<existing> <new> - Copies a file."));
             this.commandList.push(new ShellCommand(this.shellRename, "rename", "<current> <new> - Renames a file."));
+            this.commandList.push(new ShellCommand(this.shellLs, "ls", "- Lists the files on the disk."));
             this.commandList.push(new ShellCommand(this.shellBSOD, "bsod", "- Triggers a kernel error to test the blue screen."));
             this.commandList.push(new ShellCommand(this.shellDirewolf, "direwolf", "[name] - Calls a direwolf to guard Winterfell."));
             // Display the initial prompt.
@@ -552,6 +553,27 @@ module TSOS {
                 _StdOut.putText("Renamed " + args[0] + " to " + args[1] + ".");
             } catch (error) {
                 _StdOut.putText(error instanceof Error ? error.message : "Unable to rename file.");
+            }
+        }
+
+        public shellLs(args: string[]): void {
+            if (args.length !== 0) {
+                _StdOut.putText("Usage: ls");
+                return;
+            }
+            try {
+                const names = _krnDiskDriver.listFiles();
+                for (let i = 0; i < names.length; i++) {
+                    if (i > 0) {
+                        _StdOut.advanceLine();
+                    }
+                    _StdOut.putText(names[i]);
+                }
+                if (names.length === 0) {
+                    _StdOut.putText("No files.");
+                }
+            } catch (error) {
+                _StdOut.putText(error instanceof Error ? error.message : "Unable to list files.");
             }
         }
 
