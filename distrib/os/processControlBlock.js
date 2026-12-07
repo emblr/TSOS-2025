@@ -6,7 +6,7 @@ var TSOS;
         segment;
         base;
         limit;
-        state = "loaded";
+        state = "resident";
         PC = 0;
         IR = 0;
         Acc = 0;

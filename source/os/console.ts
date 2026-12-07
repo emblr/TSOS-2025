@@ -65,10 +65,6 @@ module TSOS {
                     }
                     continue;
                 }
-                // The running program owns stdout until it terminates.
-                if (_MemoryManager.currentProcess && _MemoryManager.currentProcess.state === "running") {
-                    continue;
-                }
                 // Check to see if it's "special" (enter or ctrl-c) or "normal" (anything else that the keyboard device driver gave us).
                 if (chr === String.fromCharCode(13)) { // the Enter key
                     if (this.buffer.trim() !== "") {

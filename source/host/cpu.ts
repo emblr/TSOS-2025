@@ -104,6 +104,16 @@ module TSOS {
             return low | (high << 8);
         }
 
+        // Used by the dispatcher to put a process's saved registers back on the CPU.
+        public loadState(process: ProcessControlBlock): void {
+            this.PC = process.PC;
+            this.IR = process.IR;
+            this.Acc = process.Acc;
+            this.Xreg = process.Xreg;
+            this.Yreg = process.Yreg;
+            this.Zflag = process.Zflag;
+        }
+
         public saveState(process: ProcessControlBlock): void {
             process.PC = this.PC;
             process.IR = this.IR;

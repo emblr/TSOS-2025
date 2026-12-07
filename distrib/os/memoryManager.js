@@ -4,7 +4,7 @@ var TSOS;
     class MemoryManager {
         accessor;
         partitionSize;
-        // The process on the CPU right now.
+        // The process on the CPU right now. Only the dispatcher changes this.
         currentProcess = null;
         // Resident list: every process ever loaded, in PID order.
         residentList = [];

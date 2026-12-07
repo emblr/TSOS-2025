@@ -1,8 +1,9 @@
 namespace TSOS {
-    export type ProcessState = "loaded" | "running" | "terminated";
+    // resident = loaded in memory but not started; ready = waiting in the Ready queue; running = on the CPU.
+    export type ProcessState = "resident" | "ready" | "running" | "terminated";
 
     export class ProcessControlBlock {
-        public state: ProcessState = "loaded";
+        public state: ProcessState = "resident";
         public PC: number = 0;
         public IR: number = 0;
         public Acc: number = 0;

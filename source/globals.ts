@@ -22,10 +22,13 @@ const KEYBOARD_IRQ: number = 1;
 const SCROLL_IRQ: number = 2;
 const SYSCALL_IRQ: number = 3;
 const PROCESS_EXIT_IRQ: number = 4;
+const CONTEXT_SWITCH_IRQ: number = 5;     // Software interrupt raised by the scheduler, handled by the dispatcher.
 
 // Memory is split into equal partitions, one user program per partition.
 const PARTITION_SIZE: number = 256;
 const PARTITION_COUNT: number = 3;
+
+const DEFAULT_QUANTUM: number = 6;        // Round Robin quantum, in CPU cycles.
 
 
 const US_FORMAT = new Intl.DateTimeFormat("en-US", {
@@ -50,6 +53,9 @@ var _CPU: TSOS.Cpu;  // Utilize TypeScript's type annotation system to ensure th
 var _Memory: TSOS.Memory;
 var _MemoryAccessor: TSOS.MemoryAccessor;
 var _MemoryManager: TSOS.MemoryManager;
+var _ReadyQueue: TSOS.Queue;              // Processes waiting for the CPU, in Round Robin order.
+var _Scheduler: TSOS.Scheduler;
+var _Dispatcher: TSOS.Dispatcher;
 
 var _OSclock: number = 0;  // Page 23.
 

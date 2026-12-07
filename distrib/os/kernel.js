@@ -23,6 +23,9 @@ var TSOS;
             _KernelBuffers = new Array(); // Buffers... for the kernel.
             _KernelInputQueue = new TSOS.Queue(); // Where device input lands before being processed out somewhere.
             _MemoryManager = new TSOS.MemoryManager(_MemoryAccessor, PARTITION_SIZE, PARTITION_COUNT);
+            _ReadyQueue = new TSOS.Queue();
+            _Scheduler = new TSOS.Scheduler();
+            _Dispatcher = new TSOS.Dispatcher();
             // Initialize the console.
             _Console = new TSOS.Console(); // The command line interface / console I/O device.
             _Console.init();
@@ -92,6 +95,8 @@ var TSOS;
                     this.pendingSteps--;
                 }
                 _CPU.cycle();
+                // The scheduler only ever sees whole instructions, so context switches land between them.
+                _Scheduler.afterCycle();
             }
             else { // If there are no interrupts and there is nothing being executed then just be idle.
                 this.krnTrace("Idle");
@@ -139,6 +144,9 @@ var TSOS;
                 case PROCESS_EXIT_IRQ:
                     this.krnTerminateProcess(params[0], params[1]);
                     break;
+                case CONTEXT_SWITCH_IRQ:
+                    _Dispatcher.contextSwitch();
+                    break;
                 default:
                     this.krnTrapError("Invalid Interrupt Request. irq=" + irq + " params=[" + params + "]");
             }
@@ -156,23 +164,16 @@ var TSOS;
                 this.pendingSteps++;
             }
         }
+        // run <pid>: hand one resident process to the scheduler.
         krnRunProgram(pid) {
             const process = _MemoryManager.getProcess(pid);
             if (process === null) {
                 throw new Error("PID " + pid + " is not loaded in memory.");
             }
-            if (process.state !== "loaded") {
-                throw new Error("PID " + pid + " is " + process.state + ". Only loaded processes can be run.");
+            if (process.state !== "resident") {
+                throw new Error("PID " + pid + " is " + process.state + ". Only resident processes can be run.");
             }
-            _CPU.init();
-            this.pendingSteps = 0;
-            // Point the base/limit registers at this program's partition before it runs.
-            _MemoryAccessor.setBounds(process.base, process.limit);
-            _MemoryManager.currentProcess = process;
-            process.state = "running";
-            _CPU.saveState(process);
-            _CPU.isExecuting = true;
-            this.krnTrace("Running PID " + pid);
+            _Scheduler.admit(process);
         }
         krnSystemCall(pid, operation, value) {
             const process = _MemoryManager.currentProcess;
@@ -229,7 +230,11 @@ var TSOS;
                 _StdOut.advanceLine();
             }
             this.krnTrace("Terminated PID " + pid + (reason ? ": " + reason : ""));
+            // The CPU is free now, so let the dispatcher start the next ready process.
+            _Scheduler.requestContextSwitch("PID " + pid + " terminated");
             _OsShell.putPrompt();
+            // Redraw anything the user had typed before the program's message interrupted the line.
+            _StdOut.putText(_StdOut.buffer);
         }
         krnTimerISR() {
             // The built-in TIMER (not clock) Interrupt Service Routine (as opposed to an ISR coming from a device driver). {

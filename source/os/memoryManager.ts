@@ -1,6 +1,6 @@
 namespace TSOS {
     export class MemoryManager {
-        // The process on the CPU right now.
+        // The process on the CPU right now. Only the dispatcher changes this.
         public currentProcess: ProcessControlBlock | null = null;
         // Resident list: every process ever loaded, in PID order.
         public residentList: ProcessControlBlock[] = [];

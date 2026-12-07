@@ -89,7 +89,7 @@ module TSOS {
             this.commandList[this.commandList.length] = sc;
 
             this.commandList.push(new ShellCommand(this.shellLoad, "load", "- Loads hex program input into memory and returns a PID."));
-            this.commandList.push(new ShellCommand(this.shellRun, "run", "<pid> - Executes the loaded program."));
+            this.commandList.push(new ShellCommand(this.shellRun, "run", "<pid> - Executes a loaded program."));
             this.commandList.push(new ShellCommand(this.shellBSOD, "bsod", "- Triggers a kernel error to test the blue screen."));
             this.commandList.push(new ShellCommand(this.shellDirewolf, "direwolf", "[name] - Calls a direwolf to guard Winterfell."));
             // Display the initial prompt.
@@ -108,7 +108,7 @@ module TSOS {
         }
 
         public handleInput(buffer) {
-            if (_Kernel.isShutdown || (_MemoryManager.currentProcess && _MemoryManager.currentProcess.state === "running")) {
+            if (_Kernel.isShutdown) {
                 return;
             }
             _Kernel.krnTrace("Shell Command~" + buffer);
@@ -157,7 +157,7 @@ module TSOS {
             // ... call the command function passing in the args with some über-cool functional programming ...
             fn(args);
             // A shutdown or kernel trap must not print over the final screen.
-            if (_Kernel.isShutdown || (_MemoryManager.currentProcess && _MemoryManager.currentProcess.state === "running")) {
+            if (_Kernel.isShutdown) {
                 return;
             }
             // Check to see if we need to advance the line again

@@ -122,6 +122,15 @@ var TSOS;
             const high = this.fetchByte();
             return low | (high << 8);
         }
+        // Used by the dispatcher to put a process's saved registers back on the CPU.
+        loadState(process) {
+            this.PC = process.PC;
+            this.IR = process.IR;
+            this.Acc = process.Acc;
+            this.Xreg = process.Xreg;
+            this.Yreg = process.Yreg;
+            this.Zflag = process.Zflag;
+        }
         saveState(process) {
             process.PC = this.PC;
             process.IR = this.IR;
