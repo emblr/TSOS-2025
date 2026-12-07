@@ -107,6 +107,7 @@ module TSOS {
             this.commandList.push(new ShellCommand(this.shellRename, "rename", "<current> <new> - Renames a file."));
             this.commandList.push(new ShellCommand(this.shellLink, "link", "<existing> <new> - Gives a file a second name that shares its data."));
             this.commandList.push(new ShellCommand(this.shellLs, "ls", "[-a] - Lists the files on the disk. -a adds hidden files, sizes, and dates."));
+            this.commandList.push(new ShellCommand(this.shellAlias, "alias", "<command> <new name> - Lets a second name run a command."));
             this.commandList.push(new ShellCommand(this.shellBSOD, "bsod", "- Triggers a kernel error to test the blue screen."));
             this.commandList.push(new ShellCommand(this.shellDirewolf, "direwolf", "[name] - Calls a direwolf to guard Winterfell."));
             // Greet with the version and command list so the console isn't empty after booting.
@@ -591,6 +592,35 @@ module TSOS {
             } catch (error) {
                 _StdOut.putText(error instanceof Error ? error.message : "Unable to rename file.");
             }
+        }
+
+        // Adds a new entry to the command list that runs the same function as the existing command,
+        // so either name works (it also shows in help and tab completion). Aliases last until a reset.
+        public shellAlias(args: string[]): void {
+            if (args.length !== 2) {
+                _StdOut.putText("Usage: alias <existing command> <new name>");
+                return;
+            }
+            // Commands are matched in lowercase, so store the alias that way too.
+            const existing = args[0].toLowerCase();
+            const name = args[1].toLowerCase();
+            let fn = null;
+            for (let i = 0; i < _OsShell.commandList.length; i++) {
+                if (_OsShell.commandList[i].command === name) {
+                    _StdOut.putText(name + " is already a command.");
+                    return;
+                }
+                if (_OsShell.commandList[i].command === existing) {
+                    fn = _OsShell.commandList[i].func;
+                }
+            }
+            if (fn === null) {
+                _StdOut.putText("No command named " + existing + ".");
+                return;
+            }
+            _OsShell.commandList.push(new ShellCommand(fn, name, "- Alias for " + existing + "."));
+            _Kernel.krnTrace("Shell: " + name + " is now an alias for " + existing + ".");
+            _StdOut.putText(name + " now runs " + existing + ".");
         }
 
         public shellLink(args: string[]): void {
