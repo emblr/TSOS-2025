@@ -71,7 +71,7 @@ var TSOS;
             this.commandList.push(new TSOS.ShellCommand(this.shellDelete, "delete", "<filename> - Removes a file."));
             this.commandList.push(new TSOS.ShellCommand(this.shellCopy, "copy", "<existing> <new> - Copies a file."));
             this.commandList.push(new TSOS.ShellCommand(this.shellRename, "rename", "<current> <new> - Renames a file."));
-            this.commandList.push(new TSOS.ShellCommand(this.shellLs, "ls", "- Lists the files on the disk."));
+            this.commandList.push(new TSOS.ShellCommand(this.shellLs, "ls", "[-a] - Lists the files on the disk. -a adds hidden files, sizes, and dates."));
             this.commandList.push(new TSOS.ShellCommand(this.shellBSOD, "bsod", "- Triggers a kernel error to test the blue screen."));
             this.commandList.push(new TSOS.ShellCommand(this.shellDirewolf, "direwolf", "[name] - Calls a direwolf to guard Winterfell."));
             // Greet with the version and command list so the console isn't empty after booting.
@@ -542,11 +542,24 @@ var TSOS;
             }
         }
         shellLs(args) {
-            if (args.length !== 0) {
-                _StdOut.putText("Usage: ls");
+            if (args.length > 1 || (args.length === 1 && args[0] !== "-a")) {
+                _StdOut.putText("Usage: ls [-a]");
                 return;
             }
             try {
+                if (args.length === 1) {
+                    const lines = _krnDiskDriver.listDetails();
+                    for (let i = 0; i < lines.length; i++) {
+                        if (i > 0) {
+                            _StdOut.advanceLine();
+                        }
+                        _StdOut.putText(lines[i]);
+                    }
+                    if (lines.length === 0) {
+                        _StdOut.putText("No files.");
+                    }
+                    return;
+                }
                 const names = _krnDiskDriver.listFiles();
                 let shown = 0;
                 for (let i = 0; i < names.length; i++) {

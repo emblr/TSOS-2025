@@ -9,8 +9,10 @@
    bytes 4-63 = data. A next pointer of 0:0:0 means "no next block" (0:0:0 is the master boot record,
    so no file can ever point to it).
    Track 0 holds the directory (one block per file); tracks 1 and up hold file data.
-   A directory block's next pointer is the file's first data block, and its data is the file name
-   followed by a 00 byte. File contents end with a 00 byte or at the end of the block chain.
+   A directory block's next pointer is the file's first data block. Its bytes 4-34 hold the file name
+   followed by a 00 byte, bytes 35-40 the create date (month, day, year high, year low, hour, minute),
+   and bytes 41-42 the file size in bytes (high, low).
+   File contents end with a 00 byte or at the end of the block chain.
    Failures throw an Error whose message the shell prints.
    ---------------------------------- */
 var TSOS;
@@ -19,6 +21,9 @@ var TSOS;
         HEADER_SIZE = 4;
         // Names are capped so the rest of the directory block stays free for file details later.
         MAX_NAME_LENGTH = 30;
+        // Where the create date and size start inside a directory block (see the layout above).
+        DATE_INDEX = 35;
+        SIZE_INDEX = 41;
         constructor() {
             super();
             this.driverEntry = this.krnDiskDriverEntry;
@@ -72,9 +77,18 @@ var TSOS;
             if (data === null) {
                 throw new Error("The disk is full.");
             }
-            // The new file starts with one empty data block.
+            // The new file starts with one empty data block and a size of 0.
             this.writeHeader(data, 1, [0, 0, 0], this.emptyData());
-            this.writeHeader(directory, 1, data, this.nameToData(name));
+            const now = new Date();
+            const entry = this.nameToData(name);
+            const date = this.DATE_INDEX - this.HEADER_SIZE;
+            entry[date] = now.getMonth() + 1;
+            entry[date + 1] = now.getDate();
+            entry[date + 2] = Math.floor(now.getFullYear() / 256);
+            entry[date + 3] = now.getFullYear() % 256;
+            entry[date + 4] = now.getHours();
+            entry[date + 5] = now.getMinutes();
+            this.writeHeader(directory, 1, data, entry);
             _Kernel.krnTrace("Disk: created " + name + " at " + this.keyOf(directory) + ".");
         }
         writeFile(name, text) {
@@ -88,11 +102,12 @@ var TSOS;
                 bytes.push(code);
             }
             bytes.push(0);
-            this.writeData(name, bytes);
+            // The size is the text itself, not counting the terminator.
+            this.writeData(name, bytes, text.length);
         }
         // Raw bytes with no terminator, so 00 bytes are kept. The swapper uses this for whole partitions.
         writeBytes(name, bytes) {
-            this.writeData(name, bytes);
+            this.writeData(name, bytes, bytes.length);
         }
         // Reads the first count bytes of a file exactly as stored (the counterpart of writeBytes).
         readBytes(name, count) {
@@ -114,8 +129,9 @@ var TSOS;
             }
             return result;
         }
-        // Stores bytes in the file's block chain, reusing its blocks and claiming more as needed.
-        writeData(name, bytes) {
+        // Stores bytes in the file's block chain, reusing its blocks and claiming more as needed,
+        // then records the file's size in its directory block.
+        writeData(name, bytes, size) {
             this.checkFormatted();
             const directory = this.findFile(name);
             if (directory === null) {
@@ -152,6 +168,7 @@ var TSOS;
                 this.writeHeader(current, 1, next, chunk);
                 current = next;
             }
+            this.setSize(directory, size);
             _Kernel.krnTrace("Disk: wrote " + bytes.length + " bytes to " + name + " in " + needed + " block(s).");
         }
         readFile(name) {
@@ -210,7 +227,13 @@ var TSOS;
             if (this.findFile(newName) !== null) {
                 throw new Error("File " + newName + " already exists.");
             }
-            this.writeHeader(directory, 1, this.nextOf(directory), this.nameToData(newName));
+            // Replace only the name bytes so the create date and size are kept.
+            const bytes = this.readAt(directory);
+            const name = this.nameToData(newName);
+            for (let i = 0; i <= this.MAX_NAME_LENGTH; i++) {
+                bytes[this.HEADER_SIZE + i] = name[i];
+            }
+            _Disk.writeBlock(directory[0], directory[1], directory[2], bytes);
             _Kernel.krnTrace("Disk: renamed " + oldName + " to " + newName + ".");
         }
         // Every file name in directory order, hidden ones included. The shell decides what to show.
@@ -229,6 +252,24 @@ var TSOS;
                 }
             }
             return names;
+        }
+        // One line per file for ls -a, hidden files included: name, size, and create date.
+        listDetails() {
+            this.checkFormatted();
+            const lines = [];
+            for (let s = 0; s < _Disk.sectors; s++) {
+                for (let b = 0; b < _Disk.blocks; b++) {
+                    if (s === 0 && b === 0) {
+                        continue; // master boot record
+                    }
+                    const bytes = _Disk.readBlock(0, s, b);
+                    if (bytes[0] === 1) {
+                        const size = bytes[this.SIZE_INDEX] * 256 + bytes[this.SIZE_INDEX + 1];
+                        lines.push(this.dataToName(bytes) + "  " + size + " bytes  created " + this.dateText(bytes));
+                    }
+                }
+            }
+            return lines;
         }
         //
         // Helpers. Block addresses are passed around as [track, sector, block].
@@ -346,6 +387,22 @@ var TSOS;
                 data[i] = name.charCodeAt(i);
             }
             return data;
+        }
+        // Formats a directory block's create date as MM/DD/YYYY HH:MM.
+        dateText(bytes) {
+            const d = this.DATE_INDEX;
+            const year = bytes[d + 2] * 256 + bytes[d + 3];
+            return this.twoDigits(bytes[d]) + "/" + this.twoDigits(bytes[d + 1]) + "/" + year + " " +
+                this.twoDigits(bytes[d + 4]) + ":" + this.twoDigits(bytes[d + 5]);
+        }
+        twoDigits(value) {
+            return value < 10 ? "0" + value : String(value);
+        }
+        setSize(directory, size) {
+            const bytes = this.readAt(directory);
+            bytes[this.SIZE_INDEX] = Math.floor(size / 256);
+            bytes[this.SIZE_INDEX + 1] = size % 256;
+            _Disk.writeBlock(directory[0], directory[1], directory[2], bytes);
         }
         dataToName(bytes) {
             let name = "";
