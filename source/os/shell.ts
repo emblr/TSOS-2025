@@ -362,10 +362,11 @@ module TSOS {
             const input = Control.hostReadProgramInput();
             if (input.trim() === "") {
                 _StdOut.putText("Program input is empty. Enter hex digits first.");
-            } else if (/[^0-9a-fA-F ]/.test(input)) {
-                _StdOut.putText("Invalid input: use only hex digits (0-9, A-F) and spaces.");
+            } else if (/[^0-9a-fA-F\s]/.test(input)) {
+                _StdOut.putText("Invalid input: use only hex digits (0-9, A-F), spaces, and line breaks.");
             } else {
-                const hex = input.replace(/ /g, "");
+                // Programs are often pasted across several lines, so any whitespace separates bytes.
+                const hex = input.replace(/\s/g, "");
                 if (hex.length % 2 !== 0) {
                     _StdOut.putText("Invalid input: each byte needs two hex digits.");
                     return;
