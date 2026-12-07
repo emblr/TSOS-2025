@@ -25,6 +25,16 @@ var TSOS;
                 _Kernel.krnTrace("Dispatcher: Ready queue is empty, CPU is idle.");
                 return;
             }
+            // A process waiting on the disk must be rolled into memory before it can run.
+            try {
+                _MemoryManager.swapIn(next);
+            }
+            catch (error) {
+                const reason = error instanceof Error ? error.message : "disk error.";
+                _Kernel.krnTerminateProcess(next.pid, "Could not roll in from disk: " + reason);
+                _Scheduler.requestContextSwitch("swap failed");
+                return;
+            }
             // Restore the incoming process's registers and point the base/limit registers at its partition.
             _CPU.loadState(next);
             _MemoryAccessor.setBounds(next.base, next.limit);
