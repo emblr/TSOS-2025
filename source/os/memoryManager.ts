@@ -40,28 +40,152 @@ namespace TSOS {
                     throw new Error("Program contains an invalid byte.");
                 }
             }
-            const segment = this.findFreePartition();
-            if (segment === -1) {
-                throw new Error("Memory is full. Run or kill a program, or use clearmem.");
-            }
-
-            const base = segment * this.partitionSize;
-            // Aim the base/limit registers at the new partition so these writes cannot reach any other program.
-            this.accessor.setBounds(base, this.partitionSize);
+            // Pad the program with zeros to fill a whole partition.
+            const image: number[] = [];
             for (let address = 0; address < this.partitionSize; address++) {
                 if (address < program.length) {
-                    this.accessor.write(address, program[address]);
+                    image.push(program[address]);
                 } else {
-                    this.accessor.write(address, 0);
+                    image.push(0);
                 }
             }
-            this.restoreRunningBounds();
 
-            const process = new ProcessControlBlock(this.nextPid, segment, base, this.partitionSize, program.length);
+            let process: ProcessControlBlock;
+            const segment = this.findFreePartition();
+            if (segment !== -1) {
+                process = new ProcessControlBlock(this.nextPid, segment, segment * this.partitionSize,
+                    this.partitionSize, program.length);
+                this.writePartition(segment, image);
+                this.partitions[segment] = process;
+            } else {
+                // Every partition is taken, so the program waits on the disk until the dispatcher rolls it in.
+                process = new ProcessControlBlock(this.nextPid, -1, -1, this.partitionSize, program.length);
+                try {
+                    this.writeSwapFile(process, image);
+                } catch (error) {
+                    const reason = error instanceof Error ? error.message : "disk error.";
+                    throw new Error("Memory is full, and the program could not be swapped to disk: " + reason);
+                }
+                process.location = "Disk";
+                _Kernel.krnTrace("Swapper: memory is full, so PID " + process.pid + " was loaded to disk.");
+            }
             this.nextPid++;
-            this.partitions[segment] = process;
             this.residentList.push(process);
             return process;
+        }
+
+        //
+        // Swapper: moves whole partitions between memory and hidden swap files on the disk.
+        //
+        private swapFileName(process: ProcessControlBlock): string {
+            return ".swap" + process.pid;
+        }
+
+        private writeSwapFile(process: ProcessControlBlock, image: number[]): void {
+            // The disk survives a Reset but PIDs start over, so a file with this name would be stale.
+            try {
+                _krnDiskDriver.deleteFile(this.swapFileName(process));
+            } catch (error) {
+                // No old file, which is the normal case.
+            }
+            _krnDiskDriver.createFile(this.swapFileName(process));
+            try {
+                _krnDiskDriver.writeBytes(this.swapFileName(process), image);
+            } catch (error) {
+                // Don't leave an empty swap file behind if the disk filled up.
+                _krnDiskDriver.deleteFile(this.swapFileName(process));
+                throw error;
+            }
+        }
+
+        // Called by the dispatcher before running a process. If the process is on the disk, it is rolled in,
+        // rolling another process out first when every partition is taken.
+        public swapIn(process: ProcessControlBlock): void {
+            if (process.location === "Memory") {
+                return;
+            }
+            let segment = this.findFreePartition();
+            if (segment === -1) {
+                const victim = this.chooseVictim();
+                if (victim === null) {
+                    throw new Error("No process can be rolled out to make room.");
+                }
+                segment = victim.segment;
+                this.rollOut(victim);
+            }
+            this.rollIn(process, segment);
+        }
+
+        // Roll out the memory process that will wait longest for the CPU: the one nearest the back of the
+        // Ready queue. If none of the ready processes are in memory, use one that is loaded but not started.
+        private chooseVictim(): ProcessControlBlock | null {
+            for (let i = _ReadyQueue.getSize() - 1; i >= 0; i--) {
+                const waiting: ProcessControlBlock = _ReadyQueue.q[i];
+                if (waiting.location === "Memory") {
+                    return waiting;
+                }
+            }
+            for (let i = 0; i < this.partitions.length; i++) {
+                const owner = this.partitions[i];
+                if (owner !== null && owner.state === "resident") {
+                    return owner;
+                }
+            }
+            return null;
+        }
+
+        // Roll-out: copy the process's partition to its swap file, then free the partition.
+        private rollOut(process: ProcessControlBlock): void {
+            const segment = process.segment;
+            this.writeSwapFile(process, this.readPartition(segment));
+            this.partitions[segment] = null;
+            process.location = "Disk";
+            process.segment = -1;
+            process.base = -1;
+            _Kernel.krnTrace("Swapper: rolled out PID " + process.pid + " from partition " + segment + " to disk.");
+        }
+
+        // Roll-in: copy the swap file into the partition, update the PCB, and delete the swap file.
+        private rollIn(process: ProcessControlBlock, segment: number): void {
+            const image = _krnDiskDriver.readBytes(this.swapFileName(process), this.partitionSize);
+            this.writePartition(segment, image);
+            this.partitions[segment] = process;
+            process.location = "Memory";
+            process.segment = segment;
+            process.base = segment * this.partitionSize;
+            _krnDiskDriver.deleteFile(this.swapFileName(process));
+            _Kernel.krnTrace("Swapper: rolled in PID " + process.pid + " from disk to partition " + segment + ".");
+        }
+
+        // A process that ends while on the disk no longer needs its swap file.
+        public removeSwapFile(process: ProcessControlBlock): void {
+            if (process.location !== "Disk") {
+                return;
+            }
+            try {
+                _krnDiskDriver.deleteFile(this.swapFileName(process));
+            } catch (error) {
+                // The file is already gone (for example, the disk was formatted), so there is nothing to clean up.
+            }
+        }
+
+        // Every partition copy goes through the base/limit registers, so it can only touch that partition.
+        private writePartition(segment: number, image: number[]): void {
+            this.accessor.setBounds(segment * this.partitionSize, this.partitionSize);
+            for (let address = 0; address < this.partitionSize; address++) {
+                this.accessor.write(address, image[address]);
+            }
+            this.restoreRunningBounds();
+        }
+
+        private readPartition(segment: number): number[] {
+            const image: number[] = [];
+            this.accessor.setBounds(segment * this.partitionSize, this.partitionSize);
+            for (let address = 0; address < this.partitionSize; address++) {
+                image.push(this.accessor.read(address));
+            }
+            this.restoreRunningBounds();
+            return image;
         }
 
         // Loading can happen while another program runs, so put the registers back on the running process.
@@ -82,6 +206,7 @@ namespace TSOS {
 
         // Clears every partition. The shell only allows this when nothing is ready or running,
         // so the only live processes left are resident ones, which no longer exist once memory is wiped.
+        // Processes waiting on the disk are not in memory, so they are kept.
         public clearMemory(): void {
             this.accessor.clear();
             for (let i = 0; i < this.partitions.length; i++) {

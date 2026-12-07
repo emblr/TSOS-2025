@@ -78,12 +78,7 @@ var TSOS;
             _Kernel.krnTrace("Disk: created " + name + " at " + this.keyOf(directory) + ".");
         }
         writeFile(name, text) {
-            this.checkFormatted();
-            const directory = this.findFile(name);
-            if (directory === null) {
-                throw new Error("File " + name + " does not exist.");
-            }
-            // Convert to bytes and add the 00 terminator, then work out how many blocks that needs.
+            // Convert to bytes and add the 00 terminator that marks the end of the text.
             const bytes = [];
             for (let i = 0; i < text.length; i++) {
                 const code = text.charCodeAt(i);
@@ -93,6 +88,39 @@ var TSOS;
                 bytes.push(code);
             }
             bytes.push(0);
+            this.writeData(name, bytes);
+        }
+        // Raw bytes with no terminator, so 00 bytes are kept. The swapper uses this for whole partitions.
+        writeBytes(name, bytes) {
+            this.writeData(name, bytes);
+        }
+        // Reads the first count bytes of a file exactly as stored (the counterpart of writeBytes).
+        readBytes(name, count) {
+            this.checkFormatted();
+            const directory = this.findFile(name);
+            if (directory === null) {
+                throw new Error("File " + name + " does not exist.");
+            }
+            const result = [];
+            const chain = this.chainOf(this.nextOf(directory));
+            for (let i = 0; i < chain.length && result.length < count; i++) {
+                const bytes = this.readAt(chain[i]);
+                for (let j = this.HEADER_SIZE; j < bytes.length && result.length < count; j++) {
+                    result.push(bytes[j]);
+                }
+            }
+            if (result.length < count) {
+                throw new Error("File " + name + " is shorter than expected.");
+            }
+            return result;
+        }
+        // Stores bytes in the file's block chain, reusing its blocks and claiming more as needed.
+        writeData(name, bytes) {
+            this.checkFormatted();
+            const directory = this.findFile(name);
+            if (directory === null) {
+                throw new Error("File " + name + " does not exist.");
+            }
             const dataSize = _Disk.blockSize - this.HEADER_SIZE;
             const needed = Math.ceil(bytes.length / dataSize);
             // Check for space before changing anything: the file's current blocks will be reused.
@@ -124,7 +152,7 @@ var TSOS;
                 this.writeHeader(current, 1, next, chunk);
                 current = next;
             }
-            _Kernel.krnTrace("Disk: wrote " + (bytes.length - 1) + " bytes to " + name + " in " + needed + " block(s).");
+            _Kernel.krnTrace("Disk: wrote " + bytes.length + " bytes to " + name + " in " + needed + " block(s).");
         }
         readFile(name) {
             this.checkFormatted();

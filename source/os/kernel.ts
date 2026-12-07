@@ -261,6 +261,7 @@ module TSOS {
                 _ReadyQueue.remove(process);
             }
             process.state = "terminated";
+            _MemoryManager.removeSwapFile(process);
 
             if (_StdOut.currentXPosition > 0) {
                 _StdOut.advanceLine();

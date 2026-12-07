@@ -369,7 +369,11 @@ module TSOS {
                 }
                 try {
                     const process = _MemoryManager.load(program);
-                    _StdOut.putText("Loaded PID " + process.pid + " (" + program.length + " bytes) into partition " + process.segment + ".");
+                    if (process.location === "Disk") {
+                        _StdOut.putText("Loaded PID " + process.pid + " (" + program.length + " bytes) to disk; memory is full.");
+                    } else {
+                        _StdOut.putText("Loaded PID " + process.pid + " (" + program.length + " bytes) into partition " + process.segment + ".");
+                    }
                 } catch (error) {
                     _StdOut.putText(error instanceof Error ? error.message : "Unable to load program.");
                 }
@@ -471,6 +475,13 @@ module TSOS {
             if (args.length > 1 || (args.length === 1 && args[0] !== "-quick")) {
                 _StdOut.putText("Usage: format [-quick]");
                 return;
+            }
+            for (let i = 0; i < _MemoryManager.residentList.length; i++) {
+                const process = _MemoryManager.residentList[i];
+                if (process.state !== "terminated" && process.location === "Disk") {
+                    _StdOut.putText("Cannot format while PID " + process.pid + " is swapped to disk. Kill it first.");
+                    return;
+                }
             }
             const quick = args.length === 1;
             _krnDiskDriver.format(quick);
